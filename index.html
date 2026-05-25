@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Golf Finder - YOC & 周辺コース</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; background: #f4f4f6; color: #222; }
+  header { background: #1a5d3a; color: white; padding: 10px 14px; position: sticky; top: 0; z-index: 1000; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  header .sub { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+  .controls { background: white; padding: 10px 12px; border-bottom: 1px solid #ddd; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  button { font-size: 14px; padding: 8px 14px; border: 1px solid #1a5d3a; background: #1a5d3a; color: white; border-radius: 6px; font-weight: 500; }
+  button:disabled { opacity: 0.5; }
+  button.secondary { background: white; color: #1a5d3a; }
+  .filter-toggle { background: white; color: #1a5d3a; border: 1px solid #1a5d3a; }
+  .filter-toggle.active { background: #1a5d3a; color: white; }
+  .filters { display: none; padding: 12px; background: #fafafa; border-bottom: 1px solid #ddd; }
+  .filters.open { display: block; }
+  .filter-group { margin-bottom: 10px; }
+  .filter-group h3 { margin: 0 0 6px; font-size: 12px; color: #555; text-transform: uppercase; }
+  .chip { display: inline-block; padding: 5px 10px; margin: 2px 4px 2px 0; border-radius: 14px; background: white; border: 1px solid #ccc; font-size: 12px; cursor: pointer; user-select: none; }
+  .chip.on { background: #1a5d3a; color: white; border-color: #1a5d3a; }
+  .filter-group label { display: block; padding: 4px 0; font-size: 13px; cursor: pointer; }
+  .filter-group input[type=range] { width: 100%; }
+  .filter-group .rangeVal { font-weight: 600; color: #1a5d3a; }
+  #map { height: 45vh; min-height: 280px; }
+  #status { padding: 8px 12px; background: #fff3cd; color: #856404; font-size: 12px; display: none; }
+  #status.show { display: block; }
+  .list { padding: 8px; }
+  .card { background: white; padding: 12px; margin-bottom: 8px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .card h2 { margin: 0 0 4px; font-size: 15px; color: #1a5d3a; }
+  .card .meta { font-size: 12px; color: #666; margin-bottom: 6px; }
+  .card .distance { font-weight: 600; color: #1a5d3a; }
+  .card .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 11px; }
+  .tag.yoc { background: #e0f0e6; color: #1a5d3a; }
+  .tag.nonyoc { background: #fff3cd; color: #856404; }
+  .tag.sun { background: #ffe0e0; color: #a00; }
+  .tag.sat { background: #ffe9c8; color: #985000; }
+  .tag.dr { background: #d8e6f3; color: #1a3f70; }
+  .tag.pg { background: #e6e0f0; color: #4a2980; }
+  .tag.walk { background: #f0e0d8; color: #6b3e1f; }
+  .tag.tournament { background: #f3d8e6; color: #80194a; }
+  .card .restr { font-size: 12px; color: #444; margin-top: 4px; line-height: 1.4; }
+  .card .price { font-size: 12px; color: #333; margin-top: 4px; }
+  .reset-btn { color: #a00; background: white; border-color: #a00; }
+  .count { font-size: 12px; color: #555; padding: 4px 12px; background: #f0f0f2; }
+  .leaflet-popup-content { font-size: 13px; }
+  .leaflet-popup-content b { color: #1a5d3a; }
+  @media (min-width: 768px) {
+    #map { height: 60vh; }
+    body { max-width: 700px; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⛳ Golf Finder - YOC & 周辺コース</h1>
+  <div class="sub">San Diego・Riverside・Orange County / 現在地から距離順</div>
+</header>
+
+<div class="controls">
+  <div class="row">
+    <button id="locateBtn">📍 現在地取得</button>
+    <button id="filterBtn" class="filter-toggle">🔍 フィルター</button>
+    <button id="resetBtn" class="secondary">リセット</button>
+  </div>
+</div>
+
+<div id="filters" class="filters">
+  <div class="filter-group">
+    <h3>曜日（OR検索）</h3>
+    <span class="chip" data-filter="day" data-val="weekday">平日</span>
+    <span class="chip" data-filter="day" data-val="saturday">土曜</span>
+    <span class="chip on" data-filter="day" data-val="sunday">日曜</span>
+    <span class="chip" data-filter="day" data-val="holiday">祝日</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>ホール数</h3>
+    <span class="chip" data-filter="holes" data-val="9">9ホール可</span>
+    <span class="chip" data-filter="holes" data-val="18">18ホール可</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>練習設備</h3>
+    <span class="chip" data-filter="equip" data-val="driving_range">Driving Range</span>
+    <span class="chip" data-filter="equip" data-val="putting_green">Putting Green</span>
+    <span class="chip" data-filter="equip" data-val="chipping_green">Chipping Green</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>カート・歩行</h3>
+    <span class="chip" data-filter="cart" data-val="walk_ok">歩行可</span>
+    <span class="chip" data-filter="cart" data-val="cart_required">カート必須</span>
+    <span class="chip" data-filter="cart" data-val="cart_optional">カート選択可</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>付添者条件</h3>
+    <span class="chip" data-filter="adult" data-val="no_fee">付添者費用なし</span>
+    <span class="chip" data-filter="adult" data-val="no_required">大人同伴不要</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>予約・利用方法</h3>
+    <span class="chip" data-filter="booking" data-val="tee_time">Tee Time予約可</span>
+    <span class="chip" data-filter="booking" data-val="walk_up">Walk-up OK</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>プログラム</h3>
+    <span class="chip on" data-filter="program" data-val="yoc">YOC加盟</span>
+    <span class="chip" data-filter="program" data-val="non_yoc">YOC外（推奨）</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>料金（Junior GF 上限）</h3>
+    <span class="chip" data-filter="price" data-val="3">$3以下</span>
+    <span class="chip" data-filter="price" data-val="5">$5以下</span>
+    <span class="chip" data-filter="price" data-val="any">指定なし</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>大会会場タグ</h3>
+    <span class="chip" data-filter="tour" data-val="NCJGA">NCJGA</span>
+    <span class="chip" data-filter="tour" data-val="FCG">FCG</span>
+    <span class="chip" data-filter="tour" data-val="SDJGA">SDJGA</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>距離: <span class="rangeVal" id="distVal">30</span> mile 以内</h3>
+    <input type="range" id="distSlider" min="5" max="100" step="5" value="30">
+  </div>
+
+  <div style="text-align:right;">
+    <button class="reset-btn secondary" id="clearFilters">フィルター全解除</button>
+  </div>
+</div>
+
+<div id="status"></div>
+<div id="map"></div>
+<div class="count" id="count">読み込み中…</div>
+<div class="list" id="list"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// =========================================================
+// COURSE DATA
+// 各コースの緯度経度は住所から手動で付与（精度±0.5マイル程度）
+// YOC情報元: SCGA Junior Facilities (2026-05時点)
+// =========================================================
+const COURSES = [
+  // ============ SAN DIEGO COUNTY (YOC) ============
+  { name:"Chula Vista Golf Course", city:"Bonita", county:"San Diego", lat:32.6628, lng:-117.0322,
+    yoc:true, weekday:"anytime", saturday:"after twilight", sunday:"after twilight", holiday:"after 12pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Colina Park Golf Course", city:"San Diego", county:"San Diego", lat:32.7461, lng:-117.0816,
+    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:true, h18:false, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:1.00, range_fee:1.00, tags:["FCG"] },
+
+  { name:"Eagle Crest Golf Club", city:"Escondido", county:"San Diego", lat:33.1736, lng:-117.0264,
+    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Emerald Isle Golf Course", city:"Oceanside", county:"San Diego", lat:33.1856, lng:-117.3539,
+    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Adult fees $10-$28 (time-dependent)", junior_gf:5.00, range_fee:2.00, tags:["SDJGA"] },
+
+  { name:"Goat Hill Park GC", city:"Oceanside", county:"San Diego", lat:33.1962, lng:-117.3711,
+    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:true, h18:true, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Spectator Fee required on course", junior_gf:5.00, range_fee:2.00, tags:["NCJGA"] },
+
+  { name:"Marine Memorial Golf Course", city:"San Diego (MCRD)", county:"San Diego", lat:32.7167, lng:-117.1933,
+    yoc:true, weekday:"after 11am", saturday:"after 12:30pm", sunday:"after 12:30pm", holiday:"after 12:30pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:1.00, tags:[] },
+
+  { name:"Marine Memorial Par 3", city:"San Diego (MCRD)", county:"San Diego", lat:32.7167, lng:-117.1933,
+    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:true, h18:false, dr:false, pg:false, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:2.50, range_fee:null, tags:[] },
+
+  { name:"Mission Trails Golf Course", city:"San Diego", county:"San Diego", lat:32.8067, lng:-117.0397,
+    yoc:true, weekday:"anytime", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Mt. Woodson Golf Club", city:"Ramona", county:"San Diego", lat:33.0436, lng:-116.8761,
+    yoc:true, weekday:"after 1pm", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"National City Golf Course", city:"National City", county:"San Diego", lat:32.6709, lng:-117.0834,
+    yoc:true, weekday:"anytime", saturday:"after twilight", sunday:"after twilight", holiday:"after 12pm",
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:3.00, range_fee:1.00, tags:[] },
+
+  { name:"Native Oaks Golf Club", city:"Valley Center", county:"San Diego", lat:33.2392, lng:-117.0314,
+    yoc:true, weekday:"after 2pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:["SDJGA","NCJGA"] },
+
+  { name:"Oaks North Golf Course", city:"San Diego (Rancho Bernardo)", county:"San Diego", lat:33.0294, lng:-117.0533,
+    yoc:true, weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:null,
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"No golf cart access for YOC members", junior_gf:5.00, range_fee:2.00, tags:["NCJGA"] },
+
+  { name:"Oceanside Golf Course", city:"Oceanside", county:"San Diego", lat:33.2317, lng:-117.3461,
+    yoc:true, weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:"after 3pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"No golf cart access (Range Sep1-Jun1 Thu-Sun)", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Rancho Carlsbad Golf Club", city:"Carlsbad", county:"San Diego", lat:33.1581, lng:-117.2867,
+    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart fee", junior_gf:5.00, range_fee:2.00, tags:["NCJGA","FCG"] },
+
+  { name:"Reidy Creek Golf Course", city:"Escondido", county:"San Diego", lat:33.1486, lng:-117.0689,
+    yoc:true, weekday:"after 11am", saturday:"after 11am", sunday:"after 11am", holiday:null,
+    h9:true, h18:true, dr:false, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[] },
+
+  { name:"Tecolote Canyon Golf Course", city:"San Diego", county:"San Diego", lat:32.8019, lng:-117.1894,
+    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"The Loma Club", city:"San Diego (Liberty Station)", county:"San Diego", lat:32.7444, lng:-117.2156,
+    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Sail Ho guest jr rates M-Th $10, Fri-Sun $14", junior_gf:5.00, range_fee:1.00, tags:["FCG"] },
+
+  { name:"Welk Resort - The Fountains Course", city:"Escondido", county:"San Diego", lat:33.2542, lng:-117.0925,
+    yoc:true, weekday:"after 4pm", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:false, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Same-day reservations only, No guests", junior_gf:5.00, range_fee:null, tags:[] },
+
+  { name:"Welk Resort - The Oaks Course", city:"Escondido", county:"San Diego", lat:33.2542, lng:-117.0925,
+    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:null,
+    h9:true, h18:false, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Not valid holiday weekends/special events", junior_gf:5.00, range_fee:null, tags:[] },
+
+  { name:"Warner Springs Ranch", city:"Warner Springs", county:"San Diego", lat:33.2786, lng:-116.6422,
+    yoc:true, weekday:"after 12pm", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Del Mar Golf Center (Range)", city:"Del Mar", county:"San Diego", lat:32.9636, lng:-117.2275,
+    yoc:true, weekday:"after 2pm", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:false, dr:true, pg:false, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Small buckets only (45 balls)", junior_gf:null, range_fee:2.00, tags:[] },
+
+  { name:"Stadium Golf Center (Range)", city:"San Diego", county:"San Diego", lat:32.8194, lng:-117.1294,
+    yoc:true, weekday:"sat-mon anytime", saturday:"anytime", sunday:"anytime", holiday:null,
+    h9:false, h18:false, dr:true, pg:false, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Mats only, medium bucket", junior_gf:null, range_fee:2.00, tags:[] },
+
+  // ============ RIVERSIDE COUNTY (YOC) ============
+  { name:"The Legends Golf Club (Temeku Hills)", city:"Temecula", county:"Riverside", lat:33.5008, lng:-117.1100,
+    yoc:true, weekday:"after 2pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Menifee Lakes Country Club", city:"Menifee", county:"Riverside", lat:33.7022, lng:-117.1719,
+    yoc:true, weekday:"after 2pm (M-Th)", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Parent cart rental $25 (parent drives)", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"The Links at Summerly", city:"Lake Elsinore", county:"Riverside", lat:33.7158, lng:-117.3219,
+    yoc:true, weekday:"anytime (9 holes)", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"18 holes extra charge, cart not included", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Seven Hills Golf Club", city:"Hemet", county:"Riverside", lat:33.7158, lng:-117.0314,
+    yoc:true, weekday:"after 11am", saturday:"after 11am", sunday:"after 11am", holiday:"after 11am",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Parents may rent cart for fee", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Cherry Hills Golf Course", city:"Sun City", county:"Riverside", lat:33.7197, lng:-117.1864,
+    yoc:true, weekday:"after 12pm", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Guest $20 + $8 balls", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"CrossCreek Golf Course", city:"Temecula", county:"Riverside", lat:33.5117, lng:-117.1828,
+    yoc:true, weekday:"after 3pm (M-Th)", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Dos Lagos Golf Course", city:"Corona", county:"Riverside", lat:33.7986, lng:-117.5256,
+    yoc:true, weekday:"after 3pm", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[] },
+
+  { name:"Goose Creek Golf Club", city:"Mira Loma", county:"Riverside", lat:33.9617, lng:-117.5253,
+    yoc:true, weekday:"after 1:30/2:30 (season)", saturday:"after 1:30/2:30", sunday:"after 1:30/2:30", holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Green River Golf Course", city:"Corona", county:"Riverside", lat:33.8806, lng:-117.6308,
+    yoc:true, weekday:"anytime", saturday:"after 1pm", sunday:"after 1pm", holiday:"after 1pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Spectator fee $14", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Hidden Valley Golf Club", city:"Norco", county:"Riverside", lat:33.9347, lng:-117.6011,
+    yoc:true, weekday:"after 2pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"9 holes only", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Indian Hills Golf Club", city:"Riverside", county:"Riverside", lat:33.9844, lng:-117.4083,
+    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
+    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:true, adult_fee_note:"Adult must pay $25 green fee", junior_gf:5.00, range_fee:null, tags:[] },
+
+  { name:"Jurupa Hills Country Club", city:"Riverside", county:"Riverside", lat:34.0061, lng:-117.4422,
+    yoc:true, weekday:"after 9am", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:true, tee_time:false, walk_up:false,
+    adult_supervisor_required:true, adult_fee_note:"Junior must play with adult in cart, Adult full rate", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Fairmount Golf Course", city:"Riverside", county:"Riverside", lat:33.9925, lng:-117.3833,
+    yoc:true, weekday:"after 2pm", saturday:"after 3pm", sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  // ============ ORANGE COUNTY (YOC) - south OC ============
+  { name:"Oso Creek Golf Course", city:"Mission Viejo", county:"Orange", lat:33.5797, lng:-117.6675,
+    yoc:true, weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:null,
+    h9:true, h18:false, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:null, tags:[] },
+
+  { name:"Lake Forest Golf and Practice Center", city:"Lake Forest", county:"Orange", lat:33.6469, lng:-117.6906,
+    yoc:true, weekday:"before 5pm (M-Th)", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor $5 spectator fee", junior_gf:5.00, range_fee:2.00, tags:["FCG"] },
+
+  { name:"Rancho San Joaquin Golf Course", city:"Irvine", county:"Orange", lat:33.6731, lng:-117.8181,
+    yoc:true, weekday:"after 2pm/5pm (season, M-Th)", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:1.00, tags:[] },
+
+  { name:"Newport Beach Golf Course", city:"Newport Beach", county:"Orange", lat:33.6611, lng:-117.8728,
+    yoc:true, weekday:"before 4pm (M-Th)", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"Supervisor $5 spectator fee", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  { name:"Mile Square Golf Course", city:"Fountain Valley", county:"Orange", lat:33.7036, lng:-117.9744,
+    yoc:true, weekday:"call pro shop", saturday:"call pro shop", sunday:"call pro shop", holiday:"call pro shop",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Call 714-962-5541 for starting times", junior_gf:5.00, range_fee:2.00, tags:[] },
+
+  // ============ NON-YOC RECOMMENDED ============
+  { name:"General Old Golf Course", city:"March Air Reserve Base", county:"Riverside", lat:33.8950, lng:-117.2389,
+    yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:true, h18:true, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Junior 9-hole walk $16-21, Cart with paid adult", junior_gf:21.00, range_fee:8.00, tags:[] },
+
+  { name:"Moreno Valley Ranch Golf Club", city:"Moreno Valley", county:"Riverside", lat:33.9292, lng:-117.1872,
+    yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Pete Dye design", junior_gf:35.00, range_fee:8.00, tags:[] },
+
+  { name:"Oak Quarry Golf Club", city:"Riverside", county:"Riverside", lat:34.0086, lng:-117.4961,
+    yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:false, h18:true, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Championship course, two putting greens", junior_gf:45.00, range_fee:10.00, tags:[] },
+
+  { name:"Quail Ranch Country Course", city:"Moreno Valley", county:"Riverside", lat:33.8881, lng:-117.0967,
+    yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Muirhead design", junior_gf:40.00, range_fee:8.00, tags:[] },
+];
+
+// =========================================================
+// STATE & UI
+// =========================================================
+const state = {
+  userPos: null,
+  filters: {
+    day: new Set(['sunday']),
+    holes: new Set(),
+    equip: new Set(),
+    cart: new Set(),
+    adult: new Set(),
+    booking: new Set(),
+    program: new Set(['yoc']),
+    price: new Set(),
+    tour: new Set(),
+    maxDist: 30,
+  }
+};
+
+// Initialize map (default center: San Diego)
+const map = L.map('map').setView([33.0, -117.2], 9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18, attribution: '© OpenStreetMap'
+}).addTo(map);
+
+let markers = [];
+let userMarker = null;
+
+// Haversine distance (miles)
+function distMi(a, b) {
+  if (!a || !b) return null;
+  const R = 3958.8;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const lat1 = a.lat * Math.PI / 180, lat2 = b.lat * Math.PI / 180;
+  const h = Math.sin(dLat/2)**2 + Math.sin(dLng/2)**2 * Math.cos(lat1)*Math.cos(lat2);
+  return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1-h));
+}
+
+// Filter logic
+function passesFilters(c) {
+  const f = state.filters;
+
+  // Day filter (OR)
+  if (f.day.size > 0) {
+    const ok = [...f.day].some(d => c[d] !== null && c[d] !== undefined && c[d] !== '');
+    if (!ok) return false;
+  }
+
+  // Holes
+  if (f.holes.size > 0) {
+    const ok = [...f.holes].some(h => (h === '9' && c.h9) || (h === '18' && c.h18));
+    if (!ok) return false;
+  }
+
+  // Equipment (AND)
+  for (const e of f.equip) {
+    if (e === 'driving_range' && !c.dr) return false;
+    if (e === 'putting_green' && !c.pg) return false;
+    if (e === 'chipping_green' && !c.cg) return false;
+  }
+
+  // Cart
+  for (const cart of f.cart) {
+    if (cart === 'walk_ok' && c.cart_req === true) return false;
+    if (cart === 'cart_required' && c.cart_req !== true) return false;
+    if (cart === 'cart_optional' && (c.walk_only || c.cart_req)) return false;
+  }
+
+  // Adult
+  for (const a of f.adult) {
+    if (a === 'no_fee' && c.adult_fee_note && c.adult_fee_note.length > 0) return false;
+    if (a === 'no_required' && c.adult_supervisor_required === true) return false;
+  }
+
+  // Booking
+  for (const b of f.booking) {
+    if (b === 'tee_time' && c.tee_time !== true) return false;
+    if (b === 'walk_up' && c.walk_up !== true) return false;
+  }
+
+  // Program
+  if (f.program.size > 0) {
+    const ok = [...f.program].some(p => (p === 'yoc' && c.yoc) || (p === 'non_yoc' && !c.yoc));
+    if (!ok) return false;
+  }
+
+  // Price (junior GF max)
+  if (f.price.size > 0 && c.junior_gf !== null) {
+    const ok = [...f.price].some(p => {
+      if (p === 'any') return true;
+      return c.junior_gf <= parseFloat(p);
+    });
+    if (!ok) return false;
+  }
+
+  // Tournament tags
+  if (f.tour.size > 0) {
+    const ok = [...f.tour].some(t => c.tags && c.tags.includes(t));
+    if (!ok) return false;
+  }
+
+  // Distance
+  if (state.userPos) {
+    const d = distMi(state.userPos, c);
+    if (d > f.maxDist) return false;
+  }
+
+  return true;
+}
+
+// Render list and markers
+function render() {
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+
+  const filtered = COURSES
+    .filter(passesFilters)
+    .map(c => ({...c, distance: state.userPos ? distMi(state.userPos, c) : null}))
+    .sort((a, b) => {
+      if (a.distance === null && b.distance === null) return a.name.localeCompare(b.name);
+      if (a.distance === null) return 1;
+      if (b.distance === null) return -1;
+      return a.distance - b.distance;
+    });
+
+  document.getElementById('count').textContent = `${filtered.length} 件表示中 (全${COURSES.length}件中)`;
+
+  filtered.forEach(c => {
+    // Marker
+    const color = c.yoc ? '#1a5d3a' : '#856404';
+    const icon = L.divIcon({
+      className: 'custom-pin',
+      html: `<div style="background:${color};width:18px;height:18px;border-radius:50%;border:2px solid white;box-shadow:0 1px 3px rgba(0,0,0,0.3)"></div>`,
+      iconSize: [22,22], iconAnchor:[11,11]
+    });
+    const m = L.marker([c.lat, c.lng], {icon}).addTo(map);
+    const popupHtml = `<b>${c.name}</b><br>${c.city}, ${c.county}<br>` +
+      `${c.yoc ? '<span style="color:#1a5d3a">★ YOC加盟</span>' : '<span style="color:#856404">非YOC</span>'}<br>` +
+      (c.sunday ? `日: ${c.sunday}<br>` : '') +
+      (c.junior_gf !== null ? `Jr GF: $${c.junior_gf.toFixed(2)}` : '');
+    m.bindPopup(popupHtml);
+    markers.push(m);
+
+    // Card
+    const card = document.createElement('div');
+    card.className = 'card';
+    const tagHtml = [];
+    if (c.yoc) tagHtml.push('<span class="tag yoc">YOC</span>'); else tagHtml.push('<span class="tag nonyoc">非YOC</span>');
+    if (c.sunday) tagHtml.push('<span class="tag sun">日OK</span>');
+    if (c.saturday) tagHtml.push('<span class="tag sat">土OK</span>');
+    if (c.dr) tagHtml.push('<span class="tag dr">DR</span>');
+    if (c.pg) tagHtml.push('<span class="tag pg">Putting</span>');
+    if (c.cg) tagHtml.push('<span class="tag pg">Chipping</span>');
+    if (c.walk_only) tagHtml.push('<span class="tag walk">Walk only</span>');
+    if (c.tags && c.tags.length) c.tags.forEach(t => tagHtml.push(`<span class="tag tournament">${t}試合</span>`));
+
+    const restrLines = [];
+    if (c.weekday) restrLines.push(`平日: ${c.weekday}`);
+    if (c.saturday) restrLines.push(`土: ${c.saturday}`);
+    if (c.sunday) restrLines.push(`日: ${c.sunday}`);
+    if (c.holiday) restrLines.push(`祝: ${c.holiday}`);
+
+    card.innerHTML = `
+      <h2>${c.name}</h2>
+      <div class="meta">${c.city} / ${c.county} County${c.distance !== null ? ' · <span class="distance">' + c.distance.toFixed(1) + ' mi</span>' : ''}</div>
+      <div class="tags">${tagHtml.join('')}</div>
+      <div class="restr">${restrLines.join(' / ')}</div>
+      ${c.junior_gf !== null ? `<div class="price">Jr GF: $${c.junior_gf.toFixed(2)}${c.range_fee !== null ? ' · Range: $' + c.range_fee.toFixed(2) : ''}</div>` : ''}
+      ${c.adult_fee_note ? `<div class="restr" style="color:#856404">⚠️ ${c.adult_fee_note}</div>` : ''}
+    `;
+    card.addEventListener('click', () => {
+      map.setView([c.lat, c.lng], 14);
+      m.openPopup();
+    });
+    list.appendChild(card);
+  });
+}
+
+// Locate user
+document.getElementById('locateBtn').addEventListener('click', () => {
+  const btn = document.getElementById('locateBtn');
+  const status = document.getElementById('status');
+  btn.disabled = true; btn.textContent = '取得中...';
+  status.classList.remove('show');
+
+  if (!navigator.geolocation) {
+    status.textContent = 'このブラウザでは位置情報が使えません';
+    status.classList.add('show');
+    btn.disabled = false; btn.textContent = '📍 現在地取得';
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(pos => {
+    state.userPos = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.marker([state.userPos.lat, state.userPos.lng], {
+      icon: L.divIcon({
+        className: 'user-pin',
+        html: '<div style="background:#0066ff;width:16px;height:16px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(0,102,255,0.3)"></div>',
+        iconSize: [22,22], iconAnchor:[11,11]
+      })
+    }).addTo(map).bindPopup('現在地');
+    map.setView([state.userPos.lat, state.userPos.lng], 11);
+    btn.disabled = false; btn.textContent = '📍 現在地更新';
+    render();
+  }, err => {
+    status.textContent = '位置情報が取得できません: ' + err.message;
+    status.classList.add('show');
+    btn.disabled = false; btn.textContent = '📍 現在地取得';
+  }, {enableHighAccuracy: true, timeout: 10000});
+});
+
+// Filter toggle
+document.getElementById('filterBtn').addEventListener('click', () => {
+  const f = document.getElementById('filters');
+  f.classList.toggle('open');
+  document.getElementById('filterBtn').classList.toggle('active');
+});
+
+// Chip clicks
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const f = chip.dataset.filter;
+    const v = chip.dataset.val;
+    chip.classList.toggle('on');
+    if (chip.classList.contains('on')) {
+      state.filters[f].add(v);
+    } else {
+      state.filters[f].delete(v);
+    }
+    render();
+  });
+});
+
+// Distance slider
+document.getElementById('distSlider').addEventListener('input', e => {
+  state.filters.maxDist = parseInt(e.target.value);
+  document.getElementById('distVal').textContent = e.target.value;
+  render();
+});
+
+// Clear filters
+document.getElementById('clearFilters').addEventListener('click', () => {
+  document.querySelectorAll('.chip.on').forEach(c => c.classList.remove('on'));
+  Object.keys(state.filters).forEach(k => {
+    if (state.filters[k] instanceof Set) state.filters[k].clear();
+  });
+  render();
+});
+
+// Reset everything
+document.getElementById('resetBtn').addEventListener('click', () => {
+  state.userPos = null;
+  if (userMarker) { map.removeLayer(userMarker); userMarker = null; }
+  document.querySelectorAll('.chip.on').forEach(c => c.classList.remove('on'));
+  // Restore defaults
+  document.querySelector('[data-filter="day"][data-val="sunday"]').classList.add('on');
+  document.querySelector('[data-filter="program"][data-val="yoc"]').classList.add('on');
+  state.filters.day = new Set(['sunday']);
+  state.filters.program = new Set(['yoc']);
+  state.filters.holes.clear(); state.filters.equip.clear(); state.filters.cart.clear();
+  state.filters.adult.clear(); state.filters.booking.clear(); state.filters.price.clear();
+  state.filters.tour.clear(); state.filters.maxDist = 30;
+  document.getElementById('distSlider').value = 30;
+  document.getElementById('distVal').textContent = '30';
+  map.setView([33.0, -117.2], 9);
+  render();
+});
+
+// Initial render
+render();
+</script>
+
+</body>
+</html>
