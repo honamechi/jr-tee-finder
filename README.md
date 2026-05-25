@@ -1,4 +1,1 @@
 # jr-tee-finder
-
-
-English
