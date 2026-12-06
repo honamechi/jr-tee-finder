@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Golf Finder - YOC & 周辺コース!</title>
+<title>Golf Finder - YOC & 周辺コース</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -47,6 +47,16 @@
   .tag.tournament { background: #f3d8e6; color: #80194a; }
   .card .restr { font-size: 12px; color: #444; margin-top: 4px; line-height: 1.4; }
   .card .price { font-size: 12px; color: #333; margin-top: 4px; }
+  .card .drive { font-weight: 600; color: #8a4b00; }
+  .card .avail { font-size: 11px; color: #666; margin-top: 4px; line-height: 1.4; font-style: italic; }
+  .adult { margin-top: 8px; padding: 8px; background: #f3f7fb; border-left: 3px solid #1a3f70; border-radius: 4px; font-size: 12px; line-height: 1.5; }
+  .adult .ttl { font-weight: 600; color: #1a3f70; }
+  .adult .cheap { color: #a00; font-weight: 600; }
+  .adult .guest { color: #1a5d3a; font-weight: 600; }
+  .adult .src { font-size: 11px; color: #777; }
+  .adult .src a { color: #1a3f70; }
+  .adult.none { background: #f6f6f6; border-left-color: #aaa; color: #666; }
+  .notice { font-size: 11px; color: #555; background: #fffbe8; padding: 6px 12px; border-bottom: 1px solid #eee; line-height: 1.5; }
   .reset-btn { color: #a00; background: white; border-color: #a00; }
   .count { font-size: 12px; color: #555; padding: 4px 12px; background: #f0f0f2; }
   .leaflet-popup-content { font-size: 13px; }
@@ -61,8 +71,11 @@
 
 <header>
   <h1>⛳ Golf Finder - YOC & 周辺コース</h1>
-  <div class="sub">San Diego・Riverside・Orange County / 現在地から距離順</div>
+  <div class="sub">Temecula から車で片道1時間以内・土日に使えるコース / YOC公式ディレクトリ 2026-12-06 版</div>
 </header>
+<div class="notice">
+  🚗 車の時間は Temecula からの目安（渋滞なし）。👨 大人料金は 2026-12-06 に各コースのサイトで確認した一般料金（市外）です。変動制・季節で変わるので、行く前に電話で確認してください。
+</div>
 
 <div class="controls">
   <div class="row">
@@ -76,9 +89,22 @@
   <div class="filter-group">
     <h3>曜日（OR検索）</h3>
     <span class="chip" data-filter="day" data-val="weekday">平日</span>
-    <span class="chip" data-filter="day" data-val="saturday">土曜</span>
+    <span class="chip on" data-filter="day" data-val="saturday">土曜</span>
     <span class="chip on" data-filter="day" data-val="sunday">日曜</span>
     <span class="chip" data-filter="day" data-val="holiday">祝日</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>Temecula から（車・片道の目安）</h3>
+    <span class="chip" data-filter="drive" data-val="30">30分以内</span>
+    <span class="chip" data-filter="drive" data-val="45">45分以内</span>
+    <span class="chip on" data-filter="drive" data-val="60">1時間以内</span>
+    <span class="chip" data-filter="drive" data-val="any">指定なし</span>
+  </div>
+
+  <div class="filter-group">
+    <h3>大人（同伴者）の料金</h3>
+    <span class="chip" data-filter="adultinfo" data-val="known">料金が分かるコースのみ</span>
   </div>
 
   <div class="filter-group">
@@ -152,233 +178,368 @@
 <script>
 // =========================================================
 // COURSE DATA
-// 各コースの緯度経度は住所から手動で付与（精度±0.5マイル程度）
-// YOC情報元: SCGA Junior Facilities (2026-05時点)
+// YOC情報元: Youth on Course 公式コースディレクトリ
+//   https://youthoncourse.org/course-directory （データ生成 2026-12-06）
+//   avail = 公式ディレクトリの利用条件そのまま（英語原文）
+// drive = Temecula（Old Town付近）からの車の片道目安（分・渋滞なし）
+// adult = 大人（同伴者）の一般料金。2026-12-06 に各コースのサイト等で確認
+//   srcType: 'official'=コース公式 / 'third'=第三者サイト（要電話確認）
+//   料金は変動制・季節で変わるので、出発前に電話で確認すること
 // =========================================================
+function A(wd, we, cheapWd, cheapWe, guest, src, srcType, note) {
+  return { wd, we, cheapWd, cheapWe, guest, src, srcType, note: note || '' };
+}
+
 const COURSES = [
-  // ============ SAN DIEGO COUNTY (YOC) ============
-  { name:"Chula Vista Golf Course", city:"Bonita", county:"San Diego", lat:32.6628, lng:-117.0322,
-    yoc:true, weekday:"anytime", saturday:"after twilight", sunday:"after twilight", holiday:"after 12pm",
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Colina Park Golf Course", city:"San Diego", county:"San Diego", lat:32.7461, lng:-117.0816,
-    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
-    h9:true, h18:false, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:1.00, range_fee:1.00, tags:["FCG"] },
-
-  { name:"Eagle Crest Golf Club", city:"Escondido", county:"San Diego", lat:33.1736, lng:-117.0264,
-    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Emerald Isle Golf Course", city:"Oceanside", county:"San Diego", lat:33.1856, lng:-117.3539,
-    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
-    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Adult fees $10-$28 (time-dependent)", junior_gf:5.00, range_fee:2.00, tags:["SDJGA"] },
-
-  { name:"Goat Hill Park GC", city:"Oceanside", county:"San Diego", lat:33.1962, lng:-117.3711,
-    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
-    h9:true, h18:true, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Spectator Fee required on course", junior_gf:5.00, range_fee:2.00, tags:["NCJGA"] },
-
-  { name:"Marine Memorial Golf Course", city:"San Diego (MCRD)", county:"San Diego", lat:32.7167, lng:-117.1933,
-    yoc:true, weekday:"after 11am", saturday:"after 12:30pm", sunday:"after 12:30pm", holiday:"after 12:30pm",
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:1.00, tags:[] },
-
-  { name:"Marine Memorial Par 3", city:"San Diego (MCRD)", county:"San Diego", lat:32.7167, lng:-117.1933,
-    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
-    h9:true, h18:false, dr:false, pg:false, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:2.50, range_fee:null, tags:[] },
-
-  { name:"Mission Trails Golf Course", city:"San Diego", county:"San Diego", lat:32.8067, lng:-117.0397,
-    yoc:true, weekday:"anytime", saturday:null, sunday:null, holiday:null,
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Mt. Woodson Golf Club", city:"Ramona", county:"San Diego", lat:33.0436, lng:-116.8761,
-    yoc:true, weekday:"after 1pm", saturday:null, sunday:null, holiday:null,
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"National City Golf Course", city:"National City", county:"San Diego", lat:32.6709, lng:-117.0834,
-    yoc:true, weekday:"anytime", saturday:"after twilight", sunday:"after twilight", holiday:"after 12pm",
-    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:3.00, range_fee:1.00, tags:[] },
-
-  { name:"Native Oaks Golf Club", city:"Valley Center", county:"San Diego", lat:33.2392, lng:-117.0314,
-    yoc:true, weekday:"after 2pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:["SDJGA","NCJGA"] },
-
-  { name:"Oaks North Golf Course", city:"San Diego (Rancho Bernardo)", county:"San Diego", lat:33.0294, lng:-117.0533,
-    yoc:true, weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:null,
-    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"No golf cart access for YOC members", junior_gf:5.00, range_fee:2.00, tags:["NCJGA"] },
-
-  { name:"Oceanside Golf Course", city:"Oceanside", county:"San Diego", lat:33.2317, lng:-117.3461,
-    yoc:true, weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:"after 3pm",
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"No golf cart access (Range Sep1-Jun1 Thu-Sun)", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Rancho Carlsbad Golf Club", city:"Carlsbad", county:"San Diego", lat:33.1581, lng:-117.2867,
-    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
-    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart fee", junior_gf:5.00, range_fee:2.00, tags:["NCJGA","FCG"] },
-
-  { name:"Reidy Creek Golf Course", city:"Escondido", county:"San Diego", lat:33.1486, lng:-117.0689,
-    yoc:true, weekday:"after 11am", saturday:"after 11am", sunday:"after 11am", holiday:null,
-    h9:true, h18:true, dr:false, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[] },
-
-  { name:"Tecolote Canyon Golf Course", city:"San Diego", county:"San Diego", lat:32.8019, lng:-117.1894,
-    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+  // ============ RIVERSIDE COUNTY（Temecula 周辺）============
+  { name:"The Legends Golf Club", city:"Temecula", county:"Riverside", lat:33.5147, lng:-117.1133, phone:"(951) 694-9998", drive:10,
+    yoc:true, avail:"Monday-Thursday after 2pm and Friday-Sunday after 4pm. Range ball availability is the same as for playing time.",
+    weekday:"M-Th 2pm〜 / Fri 4pm〜", saturday:"after 4pm", sunday:"after 4pm", holiday:null,
     h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$70（〜2pm・カート込）", "$80（〜2pm・カート込）", "2pm〜 $45", "2pm〜 $50", "観戦不可（No spectators）。大人もプレー料金が必要",
+      "https://thelegendsgc.com/golf/rates/", "official", "9ホール M-Th $45。冬は日没が早く、週末4pm〜は数ホールしか回れない") },
 
-  { name:"The Loma Club", city:"San Diego (Liberty Station)", county:"San Diego", lat:32.7444, lng:-117.2156,
-    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
-    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Sail Ho guest jr rates M-Th $10, Fri-Sun $14", junior_gf:5.00, range_fee:1.00, tags:["FCG"] },
-
-  { name:"Welk Resort - The Fountains Course", city:"Escondido", county:"San Diego", lat:33.2542, lng:-117.0925,
-    yoc:true, weekday:"after 4pm", saturday:null, sunday:null, holiday:null,
-    h9:true, h18:false, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Same-day reservations only, No guests", junior_gf:5.00, range_fee:null, tags:[] },
-
-  { name:"Welk Resort - The Oaks Course", city:"Escondido", county:"San Diego", lat:33.2542, lng:-117.0925,
-    yoc:true, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:null,
-    h9:true, h18:false, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Not valid holiday weekends/special events", junior_gf:5.00, range_fee:null, tags:[] },
-
-  { name:"Warner Springs Ranch", city:"Warner Springs", county:"San Diego", lat:33.2786, lng:-116.6422,
-    yoc:true, weekday:"after 12pm", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+  { name:"CrossCreek Golf Club", city:"Temecula", county:"Riverside", lat:33.4959, lng:-117.2261, phone:"(951) 506-3402", drive:15,
+    yoc:true, avail:"Monday-Thursday after 3:00pm",
+    weekday:"M-Th 3pm〜", saturday:null, sunday:null, holiday:null,
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, null, "https://www.jcgolf.com/san-diego-tee-times/cross-creek-golf-temecula", null,
+      "料金表の公開なし（予約サイト内のみ）。9ホール料金は M-Th 4pm〜 あり") },
 
-  { name:"Del Mar Golf Center (Range)", city:"Del Mar", county:"San Diego", lat:32.9636, lng:-117.2275,
-    yoc:true, weekday:"after 2pm", saturday:null, sunday:null, holiday:null,
-    h9:false, h18:false, dr:true, pg:false, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Small buckets only (45 balls)", junior_gf:null, range_fee:2.00, tags:[] },
-
-  { name:"Stadium Golf Center (Range)", city:"San Diego", county:"San Diego", lat:32.8194, lng:-117.1294,
-    yoc:true, weekday:"sat-mon anytime", saturday:"anytime", sunday:"anytime", holiday:null,
-    h9:false, h18:false, dr:true, pg:false, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Mats only, medium bucket", junior_gf:null, range_fee:2.00, tags:[] },
-
-  // ============ RIVERSIDE COUNTY (YOC) ============
-  { name:"The Legends Golf Club (Temeku Hills)", city:"Temecula", county:"Riverside", lat:33.5008, lng:-117.1100,
-    yoc:true, weekday:"after 2pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
-    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Menifee Lakes Country Club", city:"Menifee", county:"Riverside", lat:33.7022, lng:-117.1719,
-    yoc:true, weekday:"after 2pm (M-Th)", saturday:null, sunday:null, holiday:null,
+  { name:"Menifee Lakes Country Club", city:"Menifee", county:"Riverside", lat:33.6882, lng:-117.1599, phone:"(951) 672-4824", drive:20,
+    yoc:true, avail:"Range available anytime ($2 for small bucket)",
+    weekday:"M-Th 2pm〜（公式サイト）", saturday:null, sunday:null, holiday:null,
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Parent cart rental $25 (parent drives)", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"保護者のカートレンタル $25（コース公式サイト）", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A(null, null, null, null, null, "https://menifeelakesgolf.com/rate-sheet", null,
+      "料金表は画像のみで読めず。コース公式サイトでは YOC は M-Th 2pm〜、金〜日は不可") },
 
-  { name:"The Links at Summerly", city:"Lake Elsinore", county:"Riverside", lat:33.7158, lng:-117.3219,
-    yoc:true, weekday:"anytime (9 holes)", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
-    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"18 holes extra charge, cart not included", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Seven Hills Golf Club", city:"Hemet", county:"Riverside", lat:33.7158, lng:-117.0314,
-    yoc:true, weekday:"after 11am", saturday:"after 11am", sunday:"after 11am", holiday:"after 11am",
+  { name:"Seven Hills Golf Club", city:"Hemet", county:"Riverside", lat:33.7221, lng:-116.9903, phone:"(951) 925-4815", drive:35,
+    yoc:true, avail:"Any day after 12 p.m. No holidays.",
+    weekday:"after 12pm", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Parents may rent cart for fee", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"Parents may rent cart for fee", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A("歩き $35 / カート $47", "歩き $47 / カート $58", "1pm〜 歩き $30 / カート $40", "1pm〜 $48", null,
+      "https://www.golfsevenhills.com/rate-sheet", "official", "9ホール歩き 平日 $30 / 週末 $40") },
 
-  { name:"Cherry Hills Golf Course", city:"Sun City", county:"Riverside", lat:33.7197, lng:-117.1864,
-    yoc:true, weekday:"after 12pm", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Guest $20 + $8 balls", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"CrossCreek Golf Course", city:"Temecula", county:"Riverside", lat:33.5117, lng:-117.1828,
-    yoc:true, weekday:"after 3pm (M-Th)", saturday:null, sunday:null, holiday:null,
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Dos Lagos Golf Course", city:"Corona", county:"Riverside", lat:33.7986, lng:-117.5256,
-    yoc:true, weekday:"after 3pm", saturday:null, sunday:null, holiday:null,
+  { name:"Dos Lagos Golf Course", city:"Corona", county:"Riverside", lat:33.8137, lng:-117.5034, phone:"(951) 277-8787", drive:35,
+    yoc:true, avail:"Mon-Fri only after 3pm",
+    weekday:"M-F 3pm〜", saturday:null, sunday:null, holiday:null,
     h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"観戦・同乗は spectator fee（額は未掲載）", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$54（〜1pm・カート込）", "$77（〜1pm・カート込）", "3pm〜 $33", "3pm〜 $47", "観戦・同乗は spectator fee（額未掲載）",
+      "https://www.doslagosgolf.com/golf/rates", "official", "掲載は夏料金（3/8〜11/1/26）のみ。冬料金は未掲載") },
 
-  { name:"Goose Creek Golf Club", city:"Mira Loma", county:"Riverside", lat:33.9617, lng:-117.5253,
-    yoc:true, weekday:"after 1:30/2:30 (season)", saturday:"after 1:30/2:30", sunday:"after 1:30/2:30", holiday:null,
+  { name:"Green River Golf Club", city:"Corona", county:"Riverside", lat:33.8736, lng:-117.6726, phone:"(951) 737-7393", drive:45,
+    yoc:true, avail:"Mon – Thurs: after 12 PM  Fri – Sun and Holidays – After 2 PM",
+    weekday:"M-Th 12pm〜 / Fri 2pm〜", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"Spectator fee $14（旧データ）", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A("歩き $43 / カート $64", "歩き $56 / カート $77", "1pm〜 歩き $27 / カート $43", "1pm〜 歩き $29 / カート $45", null,
+      "https://playgreenriver.com/rates/", "official", "") },
 
-  { name:"Green River Golf Course", city:"Corona", county:"Riverside", lat:33.8806, lng:-117.6308,
-    yoc:true, weekday:"anytime", saturday:"after 1pm", sunday:"after 1pm", holiday:"after 1pm",
-    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Spectator fee $14", junior_gf:5.00, range_fee:2.00, tags:[] },
-
-  { name:"Hidden Valley Golf Club", city:"Norco", county:"Riverside", lat:33.9347, lng:-117.6011,
-    yoc:true, weekday:"after 2pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
+  { name:"Hidden Valley Golf Club", city:"Norco", county:"Riverside", lat:33.9156, lng:-117.5172, phone:"(951) 737-1010", drive:45,
+    yoc:true, avail:"After 2PM. 9 Holes Only. (Must be 18 yrs old to drive cart - Cart fee $35. Driver can also play 9 holes)",
+    weekday:"after 2pm（9H）", saturday:"after 2pm（9H）", sunday:"after 2pm（9H）", holiday:"after 2pm（9H）",
     h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"9 holes only", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"カート運転は18歳以上・カート $35（運転者も9ホール可）", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A("$69（朝・ハーフカート込）", "$102（朝・ハーフカート込）", "2pm〜 $49（9H $39）", "2pm〜 $60（9H $49）", "YOC記載：カート $35 で運転者も9ホール可",
+      "https://www.hiddenvalleygolf.com/rates/", "official", "冬料金（11/2/26〜3/8/27）。金曜は別料金") },
 
-  { name:"Indian Hills Golf Club", city:"Riverside", county:"Riverside", lat:33.9844, lng:-117.4083,
-    yoc:true, weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
-    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:true, adult_fee_note:"Adult must pay $25 green fee", junior_gf:5.00, range_fee:null, tags:[] },
-
-  { name:"Jurupa Hills Country Club", city:"Riverside", county:"Riverside", lat:34.0061, lng:-117.4422,
-    yoc:true, weekday:"after 9am", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+  { name:"Jurupa Hills Country Club", city:"Riverside", county:"Riverside", lat:33.9753, lng:-117.4399, phone:"(951) 685-7214", drive:50,
+    yoc:true, avail:"Mon-Fri after 9AM. Sat-Sun after 12PM. Juniors must play with an adult in a cart. Adults must pay the full course rate.",
+    weekday:"M-F 9am〜", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:true, tee_time:false, walk_up:false,
-    adult_supervisor_required:true, adult_fee_note:"Junior must play with adult in cart, Adult full rate", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:true, adult_fee_note:"大人とカートでプレー必須。大人は通常料金", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A("$58（6-11am）/ $50（11am-1pm）", "$75（6-11am）/ $65（11am-1pm）", "3pm〜 $40", "3pm〜 $41", "大人は通常料金（YOC条件）",
+      "https://www.jurupahills.net/rates/", "official", "料金はハーフカート込") },
 
-  { name:"Fairmount Golf Course", city:"Riverside", county:"Riverside", lat:33.9925, lng:-117.3833,
-    yoc:true, weekday:"after 2pm", saturday:"after 3pm", sunday:null, holiday:null,
+  { name:"Fairmount Park Golf Course", city:"Riverside", county:"Riverside", lat:33.9987, lng:-117.3786, phone:"(951) 826-2299", drive:45,
+    yoc:true, avail:"Mon-Fri: after 2pm, Sat: after 3pm",
+    weekday:"M-F 2pm〜", saturday:"after 3pm", sunday:null, holiday:null,
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("18H $26 / 9H $17（市外）", "18H $32 / 9H $20（市外）", null, null, null,
+      "https://riversideca.gov/park_rec/", "third", "Riverside 市の料金ページの記載（検索結果で確認・ページ移転で原本未確認）。予約は電話のみ") },
 
-  // ============ ORANGE COUNTY (YOC) - south OC ============
-  { name:"Oso Creek Golf Course", city:"Mission Viejo", county:"Orange", lat:33.5797, lng:-117.6675,
-    yoc:true, weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:null,
-    h9:true, h18:false, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:null, tags:[] },
+  { name:"Indian Hills Golf Club", city:"Jurupa Valley", county:"Riverside", lat:33.9862, lng:-117.4585, phone:"(951) 360-2090", drive:50,
+    yoc:true, avail:"Mon-Fri: Anytime, Sat-Sun: after 12pm, must be accompanied by an adult with a $25 green fee, excludes holidays",
+    weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
+    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:true, adult_fee_note:"大人同伴必須・大人 $25 グリーンフィー", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$53（朝・カート込）", "$70（朝・カート込）", "3pm〜 $35", "3pm〜 $40", "★YOC同伴の大人は $25（YOC公式）",
+      "https://greenfeetracker.com/california/inland-empire/indian-hills-golf-club-weddings-and-events", "third", "第三者サイト・2024-08 時点の料金") },
 
-  { name:"Lake Forest Golf and Practice Center", city:"Lake Forest", county:"Orange", lat:33.6469, lng:-117.6906,
-    yoc:true, weekday:"before 5pm (M-Th)", saturday:null, sunday:null, holiday:null,
+  { name:"Goose Creek Golf Club", city:"Jurupa Valley", county:"Riverside", lat:33.9644, lng:-117.5331, phone:"(951) 735-3982", drive:50,
+    yoc:true, avail:"After 4 PM",
+    weekday:"after 4pm", saturday:"after 4pm", sunday:"after 4pm", holiday:"after 4pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A("$74 ＋カート $15", "$105 ＋カート $15", "9H $33（Twilight $55）＋カート", "9H $57（Twilight $78）＋カート", null,
+      "https://goosecreekgc.com/rates/", "official", "2025-06-09 改定の料金表。Twilight 開始時刻は未掲載") },
+
+  // ============ SAN BERNARDINO COUNTY ============
+  { name:"Arrowhead Country Club", city:"San Bernardino", county:"San Bernardino", lat:34.1541, lng:-117.2759, phone:"(909) 882-1638", drive:55,
+    yoc:true, avail:"Everyday after 2:00pm  Range after 1:00pm",
+    weekday:"after 2pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A(null, null, null, null, null, null, null, "公式の料金表が見つからず。要電話") },
+
+  { name:"Shandin Hills GC", city:"San Bernardino", county:"San Bernardino", lat:34.1527, lng:-117.3214, phone:"(909) 886-0669", drive:55,
+    yoc:true, avail:"Available after 4:00pm. Range availability after 3:00pm.",
+    weekday:"after 4pm", saturday:"after 4pm", sunday:"after 4pm", holiday:"after 4pm",
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, null, "https://www.golfshandinhillsgc.com", null, "料金の公開なし。要電話") },
+
+  // ============ NORTH SAN DIEGO COUNTY ============
+  { name:"Welk Resort – The Oaks Course（Par 3）", city:"Escondido", county:"San Diego", lat:33.2325, lng:-117.1433, phone:"(760) 749-3225", drive:30,
+    yoc:true, avail:"Oaks Course Available any day, any time (space available). Youth on Course: $5.00 Guest Fee: $14.00 (no carts). Reservations must be made the same day.",
+    weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"同伴ゲスト $14（カートなし）。予約は当日のみ", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$25（カート別）", "$25（カート別）", "4pm〜(夏時間) $16", "4pm〜(夏時間) $16", "★YOC同伴ゲスト $14（YOC公式）",
+      "https://www.jcgolf.com/bookwelk", "official", "Twilight 1pm〜 $20。観戦 $10") },
+
+  { name:"Welk Resort – The Fountains Course", city:"Escondido", county:"San Diego", lat:33.2330, lng:-117.1420, phone:"(760) 749-3225", drive:30,
+    yoc:true, avail:"Fountains Course Available Monday – Thursday after 4:00 PM (space available/no guests). Reservations must be made the same day.",
+    weekday:"M-Th 4pm〜", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"ゲスト不可（no guests）", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$58", "$64", "4pm〜(夏時間) $37", "4pm〜(夏時間) $40", "YOC利用時はゲスト不可。観戦 $15",
+      "https://www.jcgolf.com/bookwelk", "official", "") },
+
+  { name:"Reidy Creek Golf Course", city:"Escondido", county:"San Diego", lat:33.1660, lng:-117.0906, phone:"(760) 740-2450", drive:30,
+    yoc:true, avail:"Monday-Thursday 11 AM to 12 PM Friday-Sunday after 1PM",
+    weekday:"M-Th 11am-12pm / Fri 1pm〜", saturday:"after 1pm", sunday:"after 1pm", holiday:null,
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, null, null, null, "公式の料金表が見つからず。要電話（Escondido 市営）") },
+
+  { name:"Native Oaks Golf Club", city:"Valley Center", county:"San Diego", lat:33.2081, lng:-117.0268, phone:"(760) 750-3007", drive:35,
+    yoc:true, avail:"Monday–Friday after 4:00 PM walking only. No weekends, holidays, or advanced bookings. Range buckets $2 available any day during operational range hours.",
+    weekday:"M-F 4pm〜（歩き）", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A(null, null, null, null, null, "https://www.nativeoaksgolfclub.com/", null, "料金は予約サイト内のみ。要電話") },
+
+  { name:"Vineyard at Escondido", city:"Escondido", county:"San Diego", lat:33.0725, lng:-117.0536, phone:"(760) 735-9545", drive:35,
+    yoc:true, avail:"Mon-Thu: after 3pm. Range: Mon-Fri before 5pm. No holidays. Standby only. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th 3pm〜（9H）", saturday:null, sunday:null, holiday:null,
     h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor $5 spectator fee", junior_gf:5.00, range_fee:2.00, tags:["FCG"] },
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, "大人もグリーンフィーが必要（YOC公式）", "https://www.vineyardatescondido.com/", null, "料金は予約サイト内のみ。要電話") },
 
-  { name:"Rancho San Joaquin Golf Course", city:"Irvine", county:"Orange", lat:33.6731, lng:-117.8181,
-    yoc:true, weekday:"after 2pm/5pm (season, M-Th)", saturday:null, sunday:null, holiday:null,
+  { name:"Oaks North Golf Course", city:"San Diego (Rancho Bernardo)", county:"San Diego", lat:33.0338, lng:-117.0566, phone:"(858) 524-3247", drive:40,
+    yoc:true, avail:"Play available Mon-Sun after 3PM, walk on only, excluding holidays and tournaments. Range access available once a day at any time.",
+    weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:null,
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$44（カート別）", "$50（カート別）", "Twilight $27（冬 2:30pm〜）", "Twilight $34（冬 2:30pm〜）", "観戦 $12",
+      "https://www.jcgolf.com/book-oaks-north/", "official", "27ホール（Par30×3）。9ホール $26/$28") },
+
+  { name:"Oceanside Golf Course", city:"Oceanside", county:"San Diego", lat:33.2531, lng:-117.3212, phone:"(760) 433-1360", drive:40,
+    yoc:true, avail:"Any day after 3pm",
+    weekday:"after 3pm", saturday:"after 3pm", sunday:"after 3pm", holiday:"after 3pm",
+    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"ドライビングレンジは 2026-11-02 から当面閉鎖", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$46（M-Th）/ $50（Fri）＋カート $15", "$55 ＋カート $15", "Twilight $37（M-Th）", "Twilight $45", "観戦・同乗 $15",
+      "https://www.playoceansidegolf.com/rates", "official", "2025-26 料金表（市外）。11/15/26 から値上げ予定（額は未掲載）") },
+
+  { name:"Marine Memorial Golf Course", city:"Camp Pendleton", county:"San Diego", lat:33.2679, lng:-117.3289, phone:"(760) 725-4704", drive:45,
+    yoc:true, avail:"Mon-Thurs: after 11am, Fri-Sun: after 12:30pm",
+    weekday:"M-Th 11am〜 / Fri 12:30pm〜", saturday:"after 12:30pm", sunday:"after 12:30pm", holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"基地入構許可が必要（申請1週間・90日有効）", junior_gf:5.00, range_fee:1.00, tags:[],
+    adult: A("$47（M-Th・民間人）＋カート $20", "$51（Fri-Sat・民間人）＋カート $20", "Super Twilight $27（冬 2:30pm〜）", "Super Twilight $28（冬 2:30pm〜）", null,
+      "https://pendleton.usmc-mccs.org/recreation-fitness/recreation/outdoor-recreation/marine-memorial-golf-course", "official", "一般公開だが基地入構の事前申請が必要。Twilight $33/$34（冬 12:30pm〜）") },
+
+  { name:"Emerald Isle Golf Course", city:"Oceanside", county:"San Diego", lat:33.2151, lng:-117.3315, phone:"(760) 721-4700", drive:45,
+    yoc:true, avail:"$5 green fees Monday-Friday anytime Saturday-Sunday and Holidays after 12pm (Walk up only - no tee times may be reserved in advance)",
+    weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor must pay cart or green fee", junior_gf:5.00, range_fee:1.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"Walk-up のみ（事前予約不可）", junior_gf:5.00, range_fee:2.00, tags:["SDJGA"],
+    adult: A("歩き $25 / カート $37", "歩き $30 / カート $42", "冬 2pm〜 歩き $20 / カート $32", "冬 2pm〜 歩き $25 / カート $37", null,
+      "https://emeraldislegolf.net/rates/", "official", "エグゼクティブコース。カート運転は18歳以上") },
 
-  { name:"Newport Beach Golf Course", city:"Newport Beach", county:"Orange", lat:33.6611, lng:-117.8728,
-    yoc:true, weekday:"before 4pm (M-Th)", saturday:null, sunday:null, holiday:null,
-    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
-    adult_supervisor_required:false, adult_fee_note:"Supervisor $5 spectator fee", junior_gf:5.00, range_fee:2.00, tags:[] },
+  { name:"Goat Hill Park GC", city:"Oceanside", county:"San Diego", lat:33.1974, lng:-117.3582, phone:"(760) 433-8590", drive:45,
+    yoc:true, avail:"Monday - Thursday, anytime and Friday - Sunday & Holidays after 12pm. Please call the Golf Shop to book your same day round. All rounds booked online or by the Goat Hill App will be charged full guest fees.",
+    weekday:"M-Th anytime / Fri 12pm〜", saturday:"after 12pm", sunday:"after 12pm", holiday:"after 12pm",
+    h9:true, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"当日に電話で予約（ネット予約は通常料金になる）", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("歩き $60（M-Th）", "歩き $75（Fri-Sun）", "Twilight $30", "Twilight $30", "同乗（観戦）$20",
+      "https://www.goathillpark.com/fares/", "official", "2026-05-01 時点。カートは1席 $20（Twilight $15）。9ホール $40/$55") },
 
-  { name:"Mile Square Golf Course", city:"Fountain Valley", county:"Orange", lat:33.7036, lng:-117.9744,
-    yoc:true, weekday:"call pro shop", saturday:"call pro shop", sunday:"call pro shop", holiday:"call pro shop",
+  { name:"Rancho Carlsbad Golf Club（Par 3）", city:"Carlsbad", county:"San Diego", lat:33.1480, lng:-117.2868, phone:"(760) 438-1772", drive:45,
+    yoc:true, avail:"Mon-Fri: Anytime, Sat-Sun: after 12pm",
+    weekday:"anytime", saturday:"after 12pm", sunday:"after 12pm", holiday:null,
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:["NCJGA"],
+    adult: A("$29（M-Th）", "$35（Fri-Sun）", "9H $24", "9H $28", null,
+      "https://ranchocarlsbadgolf.com/rates-course-info/", "official", "Par 3 の18ホール。電動カート $25/台。Twilight 料金の掲載なし") },
+
+  { name:"Mt Woodson Golf Club", city:"Ramona", county:"San Diego", lat:33.0143, lng:-116.9560, phone:"(760) 788-3555", drive:50,
+    yoc:true, avail:"Mon-Fri: After 1pm. No weekends or Holidays",
+    weekday:"M-F 1pm〜", saturday:null, sunday:null, holiday:null,
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Call 714-962-5541 for starting times", junior_gf:5.00, range_fee:2.00, tags:[] },
+    adult_supervisor_required:true, adult_fee_note:"7歳以上・大人の監督が必要", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("$75（M-Th）/ $95（Fri）カート込", "$110 カート込", null, null, null,
+      "https://www.mtwoodsongolfclub.com/rates/", "official", "Twilight 料金は未掲載") },
 
-  // ============ NON-YOC RECOMMENDED ============
-  { name:"General Old Golf Course", city:"March Air Reserve Base", county:"Riverside", lat:33.8950, lng:-117.2389,
+  { name:"Lomas Santa Fe Executive Golf Course", city:"Solana Beach", county:"San Diego", lat:32.9997, lng:-117.2394, phone:"(858) 755-0195", drive:50,
+    yoc:true, avail:"Mon-Thu: twilight. No range. No holidays. Standby only. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th twilight", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, "大人もグリーンフィーが必要（YOC公式）", null, null, "料金の公開なし。要電話") },
+
+  { name:"Del Mar Golf Center (Range)", city:"Del Mar", county:"San Diego", lat:32.9762, lng:-117.2536, phone:"(858) 509-5130", drive:50,
+    yoc:true, avail:"$2 small bucket Valid: Mon – Fri after 2:00 pm",
+    weekday:"M-F 2pm〜（レンジのみ）", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:false, dr:true, pg:false, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:null, range_fee:2.00, tags:[], adult:null },
+
+  // ============ ORANGE COUNTY ============
+  { name:"Oso Creek Golf Course", city:"Mission Viejo", county:"Orange", lat:33.6173, lng:-117.6493, phone:"(949) 470-4998", drive:50,
+    yoc:true, avail:"Mon-Thu: super twilight. Walkup only. No range. No holidays. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th super twilight", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:false, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("歩き $47 / カート $59", "歩き $53 / カート $65", "4pm〜 歩き $32 / カート $44", "4pm〜 歩き $37 / カート $49", "大人もグリーンフィーが必要（YOC公式）",
+      "https://osocreekgolf.com/greens-fees/", "official", "") },
+
+  { name:"Lake Forest Golf and Practice Center", city:"Lake Forest", county:"Orange", lat:33.6238, lng:-117.6895, phone:"(949) 859-1455", drive:55,
+    yoc:true, avail:"Mon-Thu: noon-5pm. Range: Mon-Fri before 5pm. No holidays. Standby only. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th 12-5pm", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:["FCG"],
+    adult: A(null, null, null, null, "大人もグリーンフィーが必要（YOC公式）", "https://www.lakeforestgolfcenter.com/golf-tee-times/view-course-rates/", null, "一般料金は予約画面でのみ表示。要確認") },
+
+  { name:"Rancho San Joaquin Golf Course", city:"Irvine", county:"Orange", lat:33.6642, lng:-117.8317, phone:"(949) 786-5522", drive:60,
+    yoc:true, avail:"Mon-Thu: Nov-Mar after 2pm; Apr-Oct after 5pm. Range: Mon-Fri before 5pm. No holidays. Standby only. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th 2pm〜（11-3月）", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, "大人もグリーンフィーが必要（YOC公式）", "https://www.ranchosanjoaquin.com/golf-tee-times/view-course-rates/", null, "コース料金は未掲載。要電話") },
+
+  { name:"Newport Beach Golf Course", city:"Newport Beach", county:"Orange", lat:33.6593, lng:-117.8811, phone:"(949) 852-8681", drive:60,
+    yoc:true, avail:"Monday–Thursday, before 4:00 PM 9 holes only No reservations; subject to availability Supervisors must pay the regular green fee",
+    weekday:"M-Th 〜4pm（9H）", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"付き添いは通常グリーンフィー", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("歩き 18H $29 / 9H $21", "歩き 18H $34 / 9H $26", null, null, "付き添いは通常料金（YOC公式）。観戦不可",
+      "https://www.newportbeachgolfcoursellc.com/rates-and-regulations/", "official", "カート $24（18H）。夜間照明あり") },
+
+  { name:"River View Golf Course", city:"Santa Ana", county:"Orange", lat:33.7656, lng:-117.8931, phone:"(714) 543-1115", drive:60,
+    yoc:true, avail:"Weekdays after 12pm, Weekends and Holidays after 2pm.",
+    weekday:"after 12pm", saturday:"after 2pm", sunday:"after 2pm", holiday:"after 2pm",
+    h9:true, h18:true, dr:false, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, null, null, null, "公式サイト工事中。要電話") },
+
+  { name:"Willowick Golf Course", city:"Santa Ana", county:"Orange", lat:33.7493, lng:-117.9105, phone:"(714) 790-0115", drive:60,
+    yoc:true, avail:"Monday-Thursday after 12pm, Friday after 2pm, Not Valid Saturday-Sunday or Holidays. Based on the next available tee time",
+    weekday:"M-Th 12pm〜 / Fri 2pm〜", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A("歩き $35 / カート $45", "歩き $46 / カート $56", "4pm〜 歩き $25 / カート $30", "4pm〜 $35", null,
+      "https://www.willowickgolf.com/rates/", "official", "変動価格制（表は目安）") },
+
+  { name:"Los Serranos Country Club", city:"Chino Hills", county:"San Bernardino", lat:33.9694, lng:-117.7008, phone:"(909) 597-1711", drive:60,
+    yoc:true, avail:"Mon-Thurs: after 4pm (Except Holidays) - One adult supervisor per child under 14 years old. Supervisor must pay green fee or spectator fee",
+    weekday:"M-Th 4pm〜", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:true, adult_fee_note:"14歳未満は大人1名同伴。大人はグリーンフィーか観戦料", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, "大人はグリーンフィーか観戦料（YOC公式）", null, null, "料金の確認できず。要電話") },
+
+  { name:"Mile Square Golf Course", city:"Fountain Valley", county:"Orange", lat:33.7173, lng:-117.9470, phone:"(714) 545-7106", drive:65,
+    yoc:true, avail:"Any day, contact Mile Square Pro Shop for YOC starting times (714-962-5541)",
+    weekday:"call pro shop", saturday:"call pro shop", sunday:"call pro shop", holiday:"call pro shop",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"YOC の開始時刻は 714-962-5541 に電話", junior_gf:5.00, range_fee:2.00, tags:[],
+    adult: A("$52（M-Th）/ $61（Fri）", "$73（10am〜）/ $80（〜10am）", "9H Twilight $25（18H $34）", "9H Twilight $35（18H $44）", null,
+      "https://milesquaregolfcourse.com/rates/", "official", "2026-04-18 改定。カート $36（Twilight $26）") },
+
+  { name:"Brea Creek Golf Course", city:"Brea", county:"Orange", lat:33.9118, lng:-117.9078, phone:"(714) 529-3003", drive:70,
+    yoc:true, avail:"Mon-Fri: after 10am, Sat-Sun: after 11am",
+    weekday:"after 10am", saturday:"after 11am", sunday:"after 11am", holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:5.00, range_fee:3.00, tags:[], adult:null },
+
+  { name:"Dad Miller Golf Course", city:"Anaheim", county:"Orange", lat:33.8354, lng:-117.9672, phone:"(714) 533-8015", drive:65,
+    yoc:true, avail:"Mon-Thu: super twilight. Range: Mon-Fri before 5pm. No holidays. Standby only. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th super twilight", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:[], adult:null },
+
+  // ============ SAN DIEGO（市内・南部 / 1時間超が多い）============
+  { name:"Admiral Baker Golf Course（South）", city:"San Diego", county:"San Diego", lat:32.8019, lng:-117.0975, phone:"(619) 487-0090", drive:55,
+    yoc:true, avail:"South Course ONLY. Mon-Thu after 2pm. Walk-ins ONLY, No tee times. Walking ONLY, No Carts. Photo ID required. Ages 8+. Range access - $5 off any size bucket",
+    weekday:"M-Th 2pm〜（歩き）", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:true, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"写真付きID必須・8歳以上", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, null, "https://sandiego.navylifesw.com/programs/c1d61f7b-22c2-4a14-8939-b24c22d3c8ac", null, "海軍施設・一般もゲストとして利用可。料金表はFY25の画像PDFのみ。要電話") },
+
+  { name:"Mission Trails Golf Course", city:"San Diego", county:"San Diego", lat:32.8013, lng:-117.0370, phone:"(619) 460-5400", drive:60,
+    yoc:true, avail:"Mon-Thu: twilight. Range: Mon-Fri before 5pm. No holidays. Standby only. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th twilight", saturday:null, sunday:null, holiday:null,
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:[],
+    adult: A(null, null, null, null, "大人もグリーンフィーが必要（YOC公式）", "https://www.missiontrailsgc.com", null, "料金の公開なし。要電話") },
+
+  { name:"Stadium Golf Center (Range)", city:"San Diego", county:"San Diego", lat:32.7990, lng:-117.1146, phone:"(858) 277-6667", drive:60,
+    yoc:true, avail:"Range Only: Driving range mats only – Sat-Mon anytime (excluding holidays) for a small bucket of balls. Guests receive $2.00 discount off of regular price, mats only.",
+    weekday:"Mon anytime（レンジのみ）", saturday:"anytime（レンジ）", sunday:"anytime（レンジ）", holiday:null,
+    h9:false, h18:false, dr:true, pg:false, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"レンジのみ。ゲストは通常価格から $2 引き", junior_gf:null, range_fee:null, tags:[], adult:null },
+
+  { name:"Colina Park Golf Course", city:"San Diego", county:"San Diego", lat:32.7512, lng:-117.0834, phone:"(619) 582-7884", drive:65,
+    yoc:true, avail:"Anytime",
+    weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
+    h9:true, h18:false, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"", junior_gf:1.00, range_fee:1.00, tags:["FCG"], adult:null },
+
+  { name:"The Loma Club", city:"San Diego (Liberty Station)", county:"San Diego", lat:32.7421, lng:-117.2106, phone:"(619) 222-4653", drive:65,
+    yoc:true, avail:"（公式ディレクトリに条件の記載なし）",
+    weekday:"要電話", saturday:"要電話", sunday:"要電話", holiday:null,
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:false,
+    adult_supervisor_required:false, adult_fee_note:"Sail Ho guest jr rates M-Th $10, Fri-Sun $14（旧データ）", junior_gf:5.00, range_fee:1.00, tags:["FCG"], adult:null },
+
+  { name:"Chula Vista Golf Course", city:"Bonita", county:"San Diego", lat:32.6625, lng:-117.0327, phone:"(619) 479-4141", drive:70,
+    yoc:true, avail:"Mon-Fri: Anytime, Sat-Sun: after twilight, Holidays: after 12pm, Supervisor must pay cart or green fee, Walk up only (no tee times)",
+    weekday:"anytime", saturday:"after twilight", sunday:"after twilight", holiday:"after 12pm",
+    h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:false, adult_fee_note:"付き添いはカート代かグリーンフィー", junior_gf:5.00, range_fee:2.00, tags:[], adult:null },
+
+  { name:"National City Golf Course", city:"National City", county:"San Diego", lat:32.6616, lng:-117.0840, phone:"(619) 474-1400", drive:70,
+    yoc:true, avail:"Mon-Thu: twilight. Range: Mon-Fri before 5pm. No holidays. Standby only. No spectators. Under 13: adult required. Green fee required; carts extra.",
+    weekday:"M-Th twilight", saturday:null, sunday:null, holiday:null,
+    h9:true, h18:false, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:false, walk_up:true,
+    adult_supervisor_required:true, adult_fee_note:"13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可", junior_gf:5.00, range_fee:null, tags:[], adult:null },
+
+  // ============ NON-YOC RECOMMENDED（旧データのまま）============
+  { name:"General Old Golf Course", city:"March Air Reserve Base", county:"Riverside", lat:33.8950, lng:-117.2389, drive:35,
     yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
     h9:true, h18:true, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Junior 9-hole walk $16-21, Cart with paid adult", junior_gf:21.00, range_fee:8.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"Junior 9-hole walk $16-21, Cart with paid adult", junior_gf:21.00, range_fee:8.00, tags:[], adult:null },
 
-  { name:"Moreno Valley Ranch Golf Club", city:"Moreno Valley", county:"Riverside", lat:33.9292, lng:-117.1872,
+  { name:"Moreno Valley Ranch Golf Club", city:"Moreno Valley", county:"Riverside", lat:33.9292, lng:-117.1872, drive:40,
     yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Pete Dye design", junior_gf:35.00, range_fee:8.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"Pete Dye design", junior_gf:35.00, range_fee:8.00, tags:[], adult:null },
 
-  { name:"Oak Quarry Golf Club", city:"Riverside", county:"Riverside", lat:34.0086, lng:-117.4961,
+  { name:"Oak Quarry Golf Club", city:"Riverside", county:"Riverside", lat:34.0086, lng:-117.4961, drive:50,
     yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
     h9:false, h18:true, dr:true, pg:true, cg:true, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Championship course, two putting greens", junior_gf:45.00, range_fee:10.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"Championship course, two putting greens", junior_gf:45.00, range_fee:10.00, tags:[], adult:null },
 
-  { name:"Quail Ranch Country Course", city:"Moreno Valley", county:"Riverside", lat:33.8881, lng:-117.0967,
+  { name:"Quail Ranch Country Course", city:"Moreno Valley", county:"Riverside", lat:33.8881, lng:-117.0967, drive:45,
     yoc:false, weekday:"anytime", saturday:"anytime", sunday:"anytime", holiday:"anytime",
     h9:false, h18:true, dr:true, pg:true, cg:false, walk_only:false, cart_req:false, tee_time:true, walk_up:false,
-    adult_supervisor_required:false, adult_fee_note:"Muirhead design", junior_gf:40.00, range_fee:8.00, tags:[] },
+    adult_supervisor_required:false, adult_fee_note:"Muirhead design", junior_gf:40.00, range_fee:8.00, tags:[], adult:null },
 ];
 
 // =========================================================
@@ -387,7 +548,9 @@ const COURSES = [
 const state = {
   userPos: null,
   filters: {
-    day: new Set(['sunday']),
+    day: new Set(['saturday', 'sunday']),
+    drive: '60',
+    adultinfo: new Set(),
     holes: new Set(),
     equip: new Set(),
     cart: new Set(),
@@ -400,8 +563,10 @@ const state = {
   }
 };
 
-// Initialize map (default center: San Diego)
-const map = L.map('map').setView([33.0, -117.2], 9);
+// Initialize map (default center: Temecula〜North County)
+const HOME_VIEW = [[33.35, -117.25], 9];
+const map = L.map('map').setView(HOME_VIEW[0], HOME_VIEW[1]);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 18, attribution: '© OpenStreetMap'
 }).addTo(map);
@@ -423,6 +588,12 @@ function distMi(a, b) {
 // Filter logic
 function passesFilters(c) {
   const f = state.filters;
+
+  // Drive time from Temecula
+  if (f.drive !== 'any' && (c.drive == null || c.drive > parseInt(f.drive))) return false;
+
+  // Adult rate known
+  if (f.adultinfo.has('known') && !(c.adult && (c.adult.wd || c.adult.we))) return false;
 
   // Day filter (OR)
   if (f.day.size > 0) {
@@ -492,6 +663,22 @@ function passesFilters(c) {
   return true;
 }
 
+// 大人（同伴者）の料金ブロック
+function adultHtml(a) {
+  if (!a || (!a.wd && !a.we && !a.guest)) {
+    const note = a && a.note ? a.note : '料金未調査。要電話';
+    return `<div class="adult none"><span class="ttl">👨 大人の料金</span>：${note}</div>`;
+  }
+  const lines = [];
+  if (a.wd || a.we) lines.push(`平日 ${a.wd || '—'}　／　週末 ${a.we || '—'}`);
+  if (a.cheapWd || a.cheapWe) lines.push(`<span class="cheap">💰 最安：平日 ${a.cheapWd || '—'}　／　週末 ${a.cheapWe || '—'}</span>`);
+  if (a.guest) lines.push(`<span class="guest">🤝 同伴・ゲスト：${a.guest}</span>`);
+  if (a.note) lines.push(a.note);
+  const srcLabel = a.srcType === 'official' ? 'コース公式' : a.srcType === 'third' ? '第三者サイト・要確認' : '参考';
+  if (a.src) lines.push(`<span class="src">出典（${srcLabel}）：<a href="${a.src}" target="_blank" rel="noopener" onclick="event.stopPropagation()">料金ページ</a></span>`);
+  return `<div class="adult"><span class="ttl">👨 大人の一般料金（18H）</span><br>${lines.join('<br>')}</div>`;
+}
+
 // Render list and markers
 function render() {
   markers.forEach(m => map.removeLayer(m));
@@ -504,7 +691,7 @@ function render() {
     .filter(passesFilters)
     .map(c => ({...c, distance: state.userPos ? distMi(state.userPos, c) : null}))
     .sort((a, b) => {
-      if (a.distance === null && b.distance === null) return a.name.localeCompare(b.name);
+      if (a.distance === null && b.distance === null) return (a.drive ?? 999) - (b.drive ?? 999) || a.name.localeCompare(b.name);
       if (a.distance === null) return 1;
       if (b.distance === null) return -1;
       return a.distance - b.distance;
@@ -523,8 +710,11 @@ function render() {
     const m = L.marker([c.lat, c.lng], {icon}).addTo(map);
     const popupHtml = `<b>${c.name}</b><br>${c.city}, ${c.county}<br>` +
       `${c.yoc ? '<span style="color:#1a5d3a">★ YOC加盟</span>' : '<span style="color:#856404">非YOC</span>'}<br>` +
+      (c.drive != null ? `🚗 Temecula から約${c.drive}分<br>` : '') +
+      (c.saturday ? `土: ${c.saturday}<br>` : '') +
       (c.sunday ? `日: ${c.sunday}<br>` : '') +
-      (c.junior_gf !== null ? `Jr GF: $${c.junior_gf.toFixed(2)}` : '');
+      (c.junior_gf !== null ? `Jr GF: $${c.junior_gf.toFixed(2)}` : '') +
+      (c.adult && c.adult.we ? `<br>大人 週末: ${c.adult.we}` : '');
     m.bindPopup(popupHtml);
     markers.push(m);
 
@@ -549,11 +739,13 @@ function render() {
 
     card.innerHTML = `
       <h2>${c.name}</h2>
-      <div class="meta">${c.city} / ${c.county} County${c.distance !== null ? ' · <span class="distance">' + c.distance.toFixed(1) + ' mi</span>' : ''}</div>
+      <div class="meta">${c.city} / ${c.county} County${c.drive != null ? ' · <span class="drive">🚗 Temecula から約' + c.drive + '分</span>' : ''}${c.distance !== null ? ' · <span class="distance">' + c.distance.toFixed(1) + ' mi</span>' : ''}${c.phone ? ' · <a href="tel:' + c.phone.replace(/[^0-9]/g, '') + '" onclick="event.stopPropagation()">' + c.phone + '</a>' : ''}</div>
       <div class="tags">${tagHtml.join('')}</div>
       <div class="restr">${restrLines.join(' / ')}</div>
+      ${c.avail ? `<div class="avail">YOC公式: ${esc(c.avail)}</div>` : ''}
       ${c.junior_gf !== null ? `<div class="price">Jr GF: $${c.junior_gf.toFixed(2)}${c.range_fee !== null ? ' · Range: $' + c.range_fee.toFixed(2) : ''}</div>` : ''}
       ${c.adult_fee_note ? `<div class="restr" style="color:#856404">⚠️ ${c.adult_fee_note}</div>` : ''}
+      ${c.yoc ? adultHtml(c.adult) : ''}
     `;
     card.addEventListener('click', () => {
       map.setView([c.lat, c.lng], 14);
@@ -609,6 +801,14 @@ document.querySelectorAll('.chip').forEach(chip => {
   chip.addEventListener('click', () => {
     const f = chip.dataset.filter;
     const v = chip.dataset.val;
+    if (f === 'drive') {
+      // 単一選択
+      document.querySelectorAll('[data-filter="drive"]').forEach(c => c.classList.remove('on'));
+      chip.classList.add('on');
+      state.filters.drive = v;
+      render();
+      return;
+    }
     chip.classList.toggle('on');
     if (chip.classList.contains('on')) {
       state.filters[f].add(v);
@@ -632,6 +832,8 @@ document.getElementById('clearFilters').addEventListener('click', () => {
   Object.keys(state.filters).forEach(k => {
     if (state.filters[k] instanceof Set) state.filters[k].clear();
   });
+  state.filters.drive = 'any';
+  document.querySelector('[data-filter="drive"][data-val="any"]').classList.add('on');
   render();
 });
 
@@ -641,16 +843,20 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   if (userMarker) { map.removeLayer(userMarker); userMarker = null; }
   document.querySelectorAll('.chip.on').forEach(c => c.classList.remove('on'));
   // Restore defaults
+  document.querySelector('[data-filter="day"][data-val="saturday"]').classList.add('on');
   document.querySelector('[data-filter="day"][data-val="sunday"]').classList.add('on');
+  document.querySelector('[data-filter="drive"][data-val="60"]').classList.add('on');
   document.querySelector('[data-filter="program"][data-val="yoc"]').classList.add('on');
-  state.filters.day = new Set(['sunday']);
+  state.filters.day = new Set(['saturday', 'sunday']);
+  state.filters.drive = '60';
+  state.filters.adultinfo.clear();
   state.filters.program = new Set(['yoc']);
   state.filters.holes.clear(); state.filters.equip.clear(); state.filters.cart.clear();
   state.filters.adult.clear(); state.filters.booking.clear(); state.filters.price.clear();
   state.filters.tour.clear(); state.filters.maxDist = 30;
   document.getElementById('distSlider').value = 30;
   document.getElementById('distVal').textContent = '30';
-  map.setView([33.0, -117.2], 9);
+  map.setView(HOME_VIEW[0], HOME_VIEW[1]);
   render();
 });
 
