@@ -65,107 +65,117 @@
     #map { height: 60vh; }
     body { max-width: 700px; margin: 0 auto; }
   }
+  .hrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .lang-btn { background: white; color: #1a5d3a; border: 1px solid white; padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 14px; flex-shrink: 0; }
+  .share-row { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .share-btn { font-size: 13px; padding: 6px 12px; background: #1a3f70; border-color: #1a3f70; }
+  .share-btn.sub { background: white; color: #1a3f70; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; color: white; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 2000; }
+  .toast.show { opacity: 0.92; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>⛳ Golf Finder - YOC & 周辺コース</h1>
-  <div class="sub">Temecula から車で片道1時間以内・土日に使えるコース / YOC公式ディレクトリ 2026-12-06 版</div>
+  <div class="hrow">
+    <h1>⛳ Golf Finder - YOC <span data-en="& Nearby Courses">& 周辺コース</span></h1>
+    <button id="langBtn" class="lang-btn" type="button">EN</button>
+  </div>
+  <div class="sub" data-en="Courses within ~1 hour of Temecula, open on weekends / YOC directory as of 2026-12-06">Temecula から車で片道1時間以内・土日に使えるコース / YOC公式ディレクトリ 2026-12-06 版</div>
 </header>
-<div class="notice">
+<div class="notice" data-en="🚗 Drive times are estimates from Temecula (no traffic). 👨 Adult rates are public (non-resident) rates checked on each course's site on 2026-12-06. Rates change by season and demand, so call before you go.">
   🚗 車の時間は Temecula からの目安（渋滞なし）。👨 大人料金は 2026-12-06 に各コースのサイトで確認した一般料金（市外）です。変動制・季節で変わるので、行く前に電話で確認してください。
 </div>
 
 <div class="controls">
   <div class="row">
-    <button id="locateBtn">📍 現在地取得</button>
-    <button id="filterBtn" class="filter-toggle">🔍 フィルター</button>
-    <button id="resetBtn" class="secondary">リセット</button>
+    <button id="locateBtn" data-en="📍 My location">📍 現在地取得</button>
+    <button id="filterBtn" class="filter-toggle" data-en="🔍 Filters">🔍 フィルター</button>
+    <button id="resetBtn" class="secondary" data-en="Reset">リセット</button>
   </div>
 </div>
 
 <div id="filters" class="filters">
   <div class="filter-group">
-    <h3>曜日（OR検索）</h3>
-    <span class="chip" data-filter="day" data-val="weekday">平日</span>
-    <span class="chip on" data-filter="day" data-val="saturday">土曜</span>
-    <span class="chip on" data-filter="day" data-val="sunday">日曜</span>
-    <span class="chip" data-filter="day" data-val="holiday">祝日</span>
+    <h3 data-en="Day (any of)">曜日（OR検索）</h3>
+    <span class="chip" data-filter="day" data-val="weekday" data-en="Weekday">平日</span>
+    <span class="chip on" data-filter="day" data-val="saturday" data-en="Sat">土曜</span>
+    <span class="chip on" data-filter="day" data-val="sunday" data-en="Sun">日曜</span>
+    <span class="chip" data-filter="day" data-val="holiday" data-en="Holiday">祝日</span>
   </div>
 
   <div class="filter-group">
-    <h3>Temecula から（車・片道の目安）</h3>
-    <span class="chip" data-filter="drive" data-val="30">30分以内</span>
-    <span class="chip" data-filter="drive" data-val="45">45分以内</span>
-    <span class="chip on" data-filter="drive" data-val="60">1時間以内</span>
-    <span class="chip" data-filter="drive" data-val="any">指定なし</span>
+    <h3 data-en="From Temecula (drive, one way)">Temecula から（車・片道の目安）</h3>
+    <span class="chip" data-filter="drive" data-val="30" data-en="≤ 30 min">30分以内</span>
+    <span class="chip" data-filter="drive" data-val="45" data-en="≤ 45 min">45分以内</span>
+    <span class="chip on" data-filter="drive" data-val="60" data-en="≤ 1 hour">1時間以内</span>
+    <span class="chip" data-filter="drive" data-val="any" data-en="Any">指定なし</span>
   </div>
 
   <div class="filter-group">
-    <h3>大人（同伴者）の料金</h3>
-    <span class="chip" data-filter="adultinfo" data-val="known">料金が分かるコースのみ</span>
+    <h3 data-en="Adult (companion) rates">大人（同伴者）の料金</h3>
+    <span class="chip" data-filter="adultinfo" data-val="known" data-en="Only courses with known rates">料金が分かるコースのみ</span>
   </div>
 
   <div class="filter-group">
-    <h3>ホール数</h3>
-    <span class="chip" data-filter="holes" data-val="9">9ホール可</span>
-    <span class="chip" data-filter="holes" data-val="18">18ホール可</span>
+    <h3 data-en="Holes">ホール数</h3>
+    <span class="chip" data-filter="holes" data-val="9" data-en="9 holes">9ホール可</span>
+    <span class="chip" data-filter="holes" data-val="18" data-en="18 holes">18ホール可</span>
   </div>
 
   <div class="filter-group">
-    <h3>練習設備</h3>
+    <h3 data-en="Practice facilities">練習設備</h3>
     <span class="chip" data-filter="equip" data-val="driving_range">Driving Range</span>
     <span class="chip" data-filter="equip" data-val="putting_green">Putting Green</span>
     <span class="chip" data-filter="equip" data-val="chipping_green">Chipping Green</span>
   </div>
 
   <div class="filter-group">
-    <h3>カート・歩行</h3>
-    <span class="chip" data-filter="cart" data-val="walk_ok">歩行可</span>
-    <span class="chip" data-filter="cart" data-val="cart_required">カート必須</span>
-    <span class="chip" data-filter="cart" data-val="cart_optional">カート選択可</span>
+    <h3 data-en="Cart / walking">カート・歩行</h3>
+    <span class="chip" data-filter="cart" data-val="walk_ok" data-en="Walking OK">歩行可</span>
+    <span class="chip" data-filter="cart" data-val="cart_required" data-en="Cart required">カート必須</span>
+    <span class="chip" data-filter="cart" data-val="cart_optional" data-en="Cart optional">カート選択可</span>
   </div>
 
   <div class="filter-group">
-    <h3>付添者条件</h3>
-    <span class="chip" data-filter="adult" data-val="no_fee">付添者費用なし</span>
-    <span class="chip" data-filter="adult" data-val="no_required">大人同伴不要</span>
+    <h3 data-en="Supervisor rules">付添者条件</h3>
+    <span class="chip" data-filter="adult" data-val="no_fee" data-en="No supervisor fee">付添者費用なし</span>
+    <span class="chip" data-filter="adult" data-val="no_required" data-en="Adult not required">大人同伴不要</span>
   </div>
 
   <div class="filter-group">
-    <h3>予約・利用方法</h3>
-    <span class="chip" data-filter="booking" data-val="tee_time">Tee Time予約可</span>
+    <h3 data-en="Booking">予約・利用方法</h3>
+    <span class="chip" data-filter="booking" data-val="tee_time" data-en="Tee times OK">Tee Time予約可</span>
     <span class="chip" data-filter="booking" data-val="walk_up">Walk-up OK</span>
   </div>
 
   <div class="filter-group">
-    <h3>プログラム</h3>
-    <span class="chip on" data-filter="program" data-val="yoc">YOC加盟</span>
-    <span class="chip" data-filter="program" data-val="non_yoc">YOC外（推奨）</span>
+    <h3 data-en="Program">プログラム</h3>
+    <span class="chip on" data-filter="program" data-val="yoc" data-en="YOC partner">YOC加盟</span>
+    <span class="chip" data-filter="program" data-val="non_yoc" data-en="Non-YOC (recommended)">YOC外（推奨）</span>
   </div>
 
   <div class="filter-group">
-    <h3>料金（Junior GF 上限）</h3>
-    <span class="chip" data-filter="price" data-val="3">$3以下</span>
-    <span class="chip" data-filter="price" data-val="5">$5以下</span>
-    <span class="chip" data-filter="price" data-val="any">指定なし</span>
+    <h3 data-en="Junior green fee (max)">料金（Junior GF 上限）</h3>
+    <span class="chip" data-filter="price" data-val="3" data-en="≤ $3">$3以下</span>
+    <span class="chip" data-filter="price" data-val="5" data-en="≤ $5">$5以下</span>
+    <span class="chip" data-filter="price" data-val="any" data-en="Any">指定なし</span>
   </div>
 
   <div class="filter-group">
-    <h3>大会会場タグ</h3>
+    <h3 data-en="Tournament venues">大会会場タグ</h3>
     <span class="chip" data-filter="tour" data-val="NCJGA">NCJGA</span>
     <span class="chip" data-filter="tour" data-val="FCG">FCG</span>
     <span class="chip" data-filter="tour" data-val="SDJGA">SDJGA</span>
   </div>
 
   <div class="filter-group">
-    <h3>距離: <span class="rangeVal" id="distVal">30</span> mile 以内</h3>
+    <h3><span data-en="Distance:">距離:</span> <span class="rangeVal" id="distVal">30</span> <span data-en="miles or less">mile 以内</span></h3>
     <input type="range" id="distSlider" min="5" max="100" step="5" value="30">
   </div>
 
   <div style="text-align:right;">
-    <button class="reset-btn secondary" id="clearFilters">フィルター全解除</button>
+    <button class="reset-btn secondary" id="clearFilters" data-en="Clear all filters">フィルター全解除</button>
   </div>
 </div>
 
@@ -173,6 +183,7 @@
 <div id="map"></div>
 <div class="count" id="count">読み込み中…</div>
 <div class="list" id="list"></div>
+<div id="toast" class="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -543,6 +554,116 @@ const COURSES = [
 ];
 
 // =========================================================
+// 言語（日本語 / English）
+// =========================================================
+let LANG = localStorage.getItem('yocLang') === 'en' ? 'en' : 'ja';
+const L2 = (ja, en) => (LANG === 'en' ? en : ja);
+
+// データ内の日本語文 → 英語（完全一致で引く）
+const EN_DATA = {
+  "観戦不可（No spectators）。大人もプレー料金が必要": "No spectators. Adults must pay to play",
+  "9ホール M-Th $45。冬は日没が早く、週末4pm〜は数ホールしか回れない": "9 holes Mon-Thu $45. Early sunset in winter: weekends after 4pm allow only a few holes",
+  "料金表の公開なし（予約サイト内のみ）。9ホール料金は M-Th 4pm〜 あり": "No public rate sheet (booking site only). 9-hole rate Mon-Thu after 4pm",
+  "M-Th 2pm〜（公式サイト）": "Mon-Thu from 2pm (course website)",
+  "保護者のカートレンタル $25（コース公式サイト）": "Parent cart rental $25 (course website)",
+  "料金表は画像のみで読めず。コース公式サイトでは YOC は M-Th 2pm〜、金〜日は不可": "Rate sheet is image-only. Course site: YOC Mon-Thu from 2pm, not Fri-Sun",
+  "9ホール歩き 平日 $30 / 週末 $40": "9 holes walking: weekday $30 / weekend $40",
+  "観戦・同乗は spectator fee（額は未掲載）": "Spectators / ride-alongs pay a spectator fee (amount not listed)",
+  "観戦・同乗は spectator fee（額未掲載）": "Spectators / ride-alongs pay a spectator fee (amount not listed)",
+  "掲載は夏料金（3/8〜11/1/26）のみ。冬料金は未掲載": "Only summer rates (3/8–11/1/26) are posted. Winter rates not posted",
+  "カート運転は18歳以上・カート $35（運転者も9ホール可）": "Cart driver must be 18+. Cart $35 (driver may also play 9 holes)",
+  "YOC記載：カート $35 で運転者も9ホール可": "Per YOC: $35 cart, and the driver may also play 9 holes",
+  "冬料金（11/2/26〜3/8/27）。金曜は別料金": "Winter rates (11/2/26–3/8/27). Friday rates differ",
+  "大人とカートでプレー必須。大人は通常料金": "Junior must play with an adult in a cart. Adult pays full rate",
+  "大人は通常料金（YOC条件）": "Adult pays full rate (YOC rule)",
+  "料金はハーフカート込": "Rates include half cart",
+  "Riverside 市の料金ページの記載（検索結果で確認・ページ移転で原本未確認）。予約は電話のみ": "From the City of Riverside rate page (seen via search; page has moved, not verified). Tee times by phone only",
+  "大人同伴必須・大人 $25 グリーンフィー": "Adult required; adult pays $25 green fee",
+  "★YOC同伴の大人は $25（YOC公式）": "★ Adult playing with YOC junior: $25 (YOC official)",
+  "第三者サイト・2024-08 時点の料金": "Third-party site, rates as of 2024-08",
+  "2025-06-09 改定の料金表。Twilight 開始時刻は未掲載": "Rates effective 2025-06-09. Twilight start time not listed",
+  "公式の料金表が見つからず。要電話": "No official rate sheet found. Call to confirm",
+  "料金の公開なし。要電話": "Rates not published. Call to confirm",
+  "同伴ゲスト $14（カートなし）。予約は当日のみ": "Guest $14 (no carts). Same-day reservations only",
+  "★YOC同伴ゲスト $14（YOC公式）": "★ Guest with YOC junior: $14 (YOC official)",
+  "Twilight 1pm〜 $20。観戦 $10": "Twilight from 1pm $20. Spectator $10",
+  "ゲスト不可（no guests）": "No guests",
+  "YOC利用時はゲスト不可。観戦 $15": "No guests with YOC play. Spectator $15",
+  "公式の料金表が見つからず。要電話（Escondido 市営）": "No official rate sheet found. Call to confirm (City of Escondido course)",
+  "料金は予約サイト内のみ。要電話": "Rates only on the booking site. Call to confirm",
+  "13歳未満は大人同伴（大人もグリーンフィー必要）・観戦不可": "Under 13 needs an adult (adult pays green fee). No spectators",
+  "大人もグリーンフィーが必要（YOC公式）": "Adult must pay a green fee (YOC official)",
+  "27ホール（Par30×3）。9ホール $26/$28": "27 holes (three par-30 nines). 9 holes $26/$28",
+  "ドライビングレンジは 2026-11-02 から当面閉鎖": "Driving range closed indefinitely since 2026-11-02",
+  "2025-26 料金表（市外）。11/15/26 から値上げ予定（額は未掲載）": "2025-26 non-resident rates. Price increase from 11/15/26 (new amounts not posted)",
+  "基地入構許可が必要（申請1週間・90日有効）": "Base access pass required (about 1 week to process, valid 90 days)",
+  "一般公開だが基地入構の事前申請が必要。Twilight $33/$34（冬 12:30pm〜）": "Open to the public, but base access must be requested in advance. Twilight $33/$34 (winter from 12:30pm)",
+  "Walk-up のみ（事前予約不可）": "Walk-up only (no advance tee times)",
+  "エグゼクティブコース。カート運転は18歳以上": "Executive course. Cart drivers must be 18+",
+  "当日に電話で予約（ネット予約は通常料金になる）": "Call for a same-day tee time (online bookings are charged full rate)",
+  "同乗（観戦）$20": "Ride-along (spectator) $20",
+  "2026-05-01 時点。カートは1席 $20（Twilight $15）。9ホール $40/$55": "As of 2026-05-01. Cart $20 per seat (Twilight $15). 9 holes $40/$55",
+  "Par 3 の18ホール。電動カート $25/台。Twilight 料金の掲載なし": "18-hole par 3. Electric cart $25 per cart. No twilight rate listed",
+  "7歳以上・大人の監督が必要": "Age 7+, adult supervision required",
+  "Twilight 料金は未掲載": "Twilight rate not listed",
+  "一般料金は予約画面でのみ表示。要確認": "Public rates shown only when booking. Please confirm",
+  "M-Th 2pm〜（11-3月）": "Mon-Thu from 2pm (Nov-Mar)",
+  "コース料金は未掲載。要電話": "Course rates not posted. Call to confirm",
+  "付き添いは通常グリーンフィー": "Supervisor pays the regular green fee",
+  "付き添いは通常料金（YOC公式）。観戦不可": "Supervisor pays the regular rate (YOC official). No spectators",
+  "カート $24（18H）。夜間照明あり": "Cart $24 (18H). Lighted for night play",
+  "公式サイト工事中。要電話": "Website under construction. Call to confirm",
+  "変動価格制（表は目安）": "Dynamic pricing (listed rates are a guide)",
+  "14歳未満は大人1名同伴。大人はグリーンフィーか観戦料": "Under 14 needs one adult; the adult pays a green fee or spectator fee",
+  "大人はグリーンフィーか観戦料（YOC公式）": "Adult pays a green fee or spectator fee (YOC official)",
+  "料金の確認できず。要電話": "Rates not found. Call to confirm",
+  "YOC の開始時刻は 714-962-5541 に電話": "Call 714-962-5541 for YOC start times",
+  "2026-04-18 改定。カート $36（Twilight $26）": "Effective 2026-04-18. Cart $36 (Twilight $26)",
+  "写真付きID必須・8歳以上": "Photo ID required, age 8+",
+  "海軍施設・一般もゲストとして利用可。料金表はFY25の画像PDFのみ。要電話": "Navy facility; the public is welcome as guests. Rate sheet only as an FY25 image PDF. Call to confirm",
+  "レンジのみ。ゲストは通常価格から $2 引き": "Range only. Guests get $2 off the regular price",
+  "（公式ディレクトリに条件の記載なし）": "(No conditions listed in the YOC directory)",
+  "付き添いはカート代かグリーンフィー": "Supervisor pays a cart or green fee",
+  "要電話": "Call to confirm",
+};
+
+// 料金などの短い表記は語句の置き換えで英語にする
+const EN_TOKENS = [
+  [/(\d{1,2}(?::\d{2})?(?:am|pm))〜/g, 'from $1'],
+  [/〜(\d{1,2}(?::\d{2})?(?:am|pm))/g, 'before $1'],
+  ['ハーフカート込', 'half cart incl.'], ['カート込', 'cart incl.'], ['カート別', 'cart extra'], ['カートなし', 'no cart'],
+  ['歩き', 'walk'], ['カート', 'cart'], ['朝', 'morning'], ['冬', 'winter'], ['夏時間', 'DST'], ['市外', 'non-resident'],
+  ['民間人', 'civilian'], ['9ホール', '9 holes'], ['平日', 'weekday'], ['週末', 'weekend'], ['観戦', 'spectator'],
+  ['同乗', 'ride-along'], ['レンジのみ', 'range only'], ['レンジ', 'range'], ['公式サイト', 'official site'], ['旧データ', 'old data'],
+  ['（', ' ('], ['）', ')'], ['・', ', '], ['＋', '+ '], ['。', '. '], ['／', '/'],
+];
+function trData(s) {
+  if (!s || LANG !== 'en') return s;
+  if (EN_DATA[s]) return EN_DATA[s];
+  let out = s;
+  for (const [a, b] of EN_TOKENS) out = typeof a === 'string' ? out.split(a).join(b) : out.replace(a, b);
+  return out.replace(/([^\s(])\(/g, '$1 (').replace(/\)([\/+])/g, ') $1')
+    .replace(/\s{2,}/g, ' ').replace(/ \)/g, ')').trim();
+}
+
+function applyStaticLang() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-en]').forEach(el => {
+    if (el.dataset.ja === undefined) el.dataset.ja = el.textContent;
+    el.textContent = LANG === 'en' ? el.dataset.en : el.dataset.ja;
+  });
+  document.getElementById('langBtn').textContent = LANG === 'en' ? '日本語' : 'EN';
+  document.title = LANG === 'en' ? 'Golf Finder - YOC & Nearby Courses' : 'Golf Finder - YOC & 周辺コース';
+}
+
+document.getElementById('langBtn').addEventListener('click', () => {
+  LANG = LANG === 'en' ? 'ja' : 'en';
+  localStorage.setItem('yocLang', LANG);
+  applyStaticLang();
+  render();
+});
+
+// =========================================================
 // STATE & UI
 // =========================================================
 const state = {
@@ -666,17 +787,80 @@ function passesFilters(c) {
 // 大人（同伴者）の料金ブロック
 function adultHtml(a) {
   if (!a || (!a.wd && !a.we && !a.guest)) {
-    const note = a && a.note ? a.note : '料金未調査。要電話';
-    return `<div class="adult none"><span class="ttl">👨 大人の料金</span>：${note}</div>`;
+    const note = a && a.note ? trData(a.note) : L2('料金未調査。要電話', 'Rates not checked. Call to confirm');
+    return `<div class="adult none"><span class="ttl">👨 ${L2('大人の料金', 'Adult rates')}</span>: ${note}</div>`;
   }
   const lines = [];
-  if (a.wd || a.we) lines.push(`平日 ${a.wd || '—'}　／　週末 ${a.we || '—'}`);
-  if (a.cheapWd || a.cheapWe) lines.push(`<span class="cheap">💰 最安：平日 ${a.cheapWd || '—'}　／　週末 ${a.cheapWe || '—'}</span>`);
-  if (a.guest) lines.push(`<span class="guest">🤝 同伴・ゲスト：${a.guest}</span>`);
-  if (a.note) lines.push(a.note);
-  const srcLabel = a.srcType === 'official' ? 'コース公式' : a.srcType === 'third' ? '第三者サイト・要確認' : '参考';
-  if (a.src) lines.push(`<span class="src">出典（${srcLabel}）：<a href="${a.src}" target="_blank" rel="noopener" onclick="event.stopPropagation()">料金ページ</a></span>`);
-  return `<div class="adult"><span class="ttl">👨 大人の一般料金（18H）</span><br>${lines.join('<br>')}</div>`;
+  if (a.wd || a.we) lines.push(`${L2('平日', 'Weekday')} ${trData(a.wd) || '—'}　/　${L2('週末', 'Weekend')} ${trData(a.we) || '—'}`);
+  if (a.cheapWd || a.cheapWe) lines.push(`<span class="cheap">💰 ${L2('最安', 'Cheapest')}: ${L2('平日', 'Weekday')} ${trData(a.cheapWd) || '—'}　/　${L2('週末', 'Weekend')} ${trData(a.cheapWe) || '—'}</span>`);
+  if (a.guest) lines.push(`<span class="guest">🤝 ${L2('同伴・ゲスト', 'Guest / companion')}: ${trData(a.guest)}</span>`);
+  if (a.note) lines.push(trData(a.note));
+  const srcLabel = a.srcType === 'official' ? L2('コース公式', 'course official')
+    : a.srcType === 'third' ? L2('第三者サイト・要確認', 'third-party, please confirm') : L2('参考', 'reference');
+  if (a.src) lines.push(`<span class="src">${L2('出典', 'Source')} (${srcLabel}): <a href="${a.src}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${L2('料金ページ', 'rate page')}</a></span>`);
+  return `<div class="adult"><span class="ttl">👨 ${L2('大人の一般料金（18H）', 'Adult public rates (18H)')}</span><br>${lines.join('<br>')}</div>`;
+}
+
+// =========================================================
+// シェア（今日はここに行こう）
+// =========================================================
+function buildShareText(c, lang) {
+  const prev = LANG; LANG = lang;   // 一時的に言語を切り替えて文を作る
+  try {
+    const day = new Date().getDay();            // 0=日, 6=土
+    const isWeekend = day === 0 || day === 6;
+    const todayKey = day === 6 ? 'saturday' : day === 0 ? 'sunday' : 'weekday';
+    const dayName = L2(['日曜', '月曜', '火曜', '水曜', '木曜', '金曜', '土曜'][day],
+                       ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][day]);
+    const a = c.adult;
+    const lines = [];
+    lines.push(L2(`⛳ 今日（${dayName}）はここに行こう！`, `⛳ Let's play here today (${dayName})!`));
+    lines.push(`${trData(c.name)} – ${c.city}`);
+    if (c.drive != null) lines.push(L2(`🚗 Temecula から約${c.drive}分`, `🚗 About ${c.drive} min from Temecula`));
+    const kidAvail = c[todayKey];
+    if (c.yoc) {
+      lines.push(L2(`👦 子ども（YOC $${(c.junior_gf ?? 5).toFixed(0)}）: ${kidAvail ? trData(kidAvail) : '今日は YOC 利用不可'}`,
+                    `👦 Kid (YOC $${(c.junior_gf ?? 5).toFixed(0)}): ${kidAvail ? trData(kidAvail) : 'YOC not available today'}`));
+    }
+    if (a && (a.wd || a.we)) {
+      const rate = isWeekend ? a.we : a.wd;
+      const cheap = isWeekend ? a.cheapWe : a.cheapWd;
+      if (rate) lines.push(L2(`👨 大人の料金（${isWeekend ? '週末' : '平日'}）: ${trData(rate)}`, `👨 Adult rate (${isWeekend ? 'weekend' : 'weekday'}): ${trData(rate)}`));
+      if (cheap) lines.push(L2(`💰 最安の時間帯: ${trData(cheap)}`, `💰 Cheapest slot: ${trData(cheap)}`));
+    } else {
+      lines.push(L2('👨 大人の料金: 未確認（電話で確認）', '👨 Adult rate: not confirmed (call the course)'));
+    }
+    if (a && a.guest) lines.push(`🤝 ${L2('同伴・ゲスト', 'Guest')}: ${trData(a.guest)}`);
+    if (c.adult_fee_note) lines.push(`⚠️ ${trData(c.adult_fee_note)}`);
+    if (a && a.note) lines.push(`📝 ${trData(a.note)}`);
+    if (c.phone) lines.push(`📞 ${c.phone}`);
+    lines.push(`🗺 https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name.replace(/（.*?）/g, '') + ' ' + c.city + ' CA')}`);
+    if (a && a.src) lines.push(`💵 ${L2('料金ページ', 'Rates')}: ${a.src}`);
+    lines.push(L2('※料金は 2026-12-06 時点。行く前に電話で確認', '* Rates as of 2026-12-06. Call before going.'));
+    return lines.join('\n');
+  } finally {
+    LANG = prev;
+  }
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+async function shareCourse(c, lang) {
+  const text = buildShareText(c, lang);
+  if (navigator.share) {
+    try { await navigator.share({ title: c.name, text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(L2('コピーしました。メッセージに貼り付けてください', 'Copied. Paste it into a message.'));
+  } catch (e) {
+    window.prompt(L2('この文をコピーしてください', 'Copy this text'), text);
+  }
 }
 
 // Render list and markers
@@ -697,9 +881,12 @@ function render() {
       return a.distance - b.distance;
     });
 
-  document.getElementById('count').textContent = `${filtered.length} 件表示中 (全${COURSES.length}件中)`;
+  document.getElementById('count').textContent = L2(`${filtered.length} 件表示中 (全${COURSES.length}件中)`, `Showing ${filtered.length} of ${COURSES.length}`);
+
+  const driveTxt = c => L2(`🚗 Temecula から約${c.drive}分`, `🚗 ~${c.drive} min from Temecula`);
 
   filtered.forEach(c => {
+    const name = trData(c.name);
     // Marker
     const color = c.yoc ? '#1a5d3a' : '#856404';
     const icon = L.divIcon({
@@ -708,13 +895,13 @@ function render() {
       iconSize: [22,22], iconAnchor:[11,11]
     });
     const m = L.marker([c.lat, c.lng], {icon}).addTo(map);
-    const popupHtml = `<b>${c.name}</b><br>${c.city}, ${c.county}<br>` +
-      `${c.yoc ? '<span style="color:#1a5d3a">★ YOC加盟</span>' : '<span style="color:#856404">非YOC</span>'}<br>` +
-      (c.drive != null ? `🚗 Temecula から約${c.drive}分<br>` : '') +
-      (c.saturday ? `土: ${c.saturday}<br>` : '') +
-      (c.sunday ? `日: ${c.sunday}<br>` : '') +
+    const popupHtml = `<b>${name}</b><br>${c.city}, ${c.county}<br>` +
+      `${c.yoc ? `<span style="color:#1a5d3a">★ ${L2('YOC加盟', 'YOC partner')}</span>` : `<span style="color:#856404">${L2('非YOC', 'Non-YOC')}</span>`}<br>` +
+      (c.drive != null ? `${driveTxt(c)}<br>` : '') +
+      (c.saturday ? `${L2('土', 'Sat')}: ${trData(c.saturday)}<br>` : '') +
+      (c.sunday ? `${L2('日', 'Sun')}: ${trData(c.sunday)}<br>` : '') +
       (c.junior_gf !== null ? `Jr GF: $${c.junior_gf.toFixed(2)}` : '') +
-      (c.adult && c.adult.we ? `<br>大人 週末: ${c.adult.we}` : '');
+      (c.adult && c.adult.we ? `<br>${L2('大人 週末', 'Adult weekend')}: ${trData(c.adult.we)}` : '');
     m.bindPopup(popupHtml);
     markers.push(m);
 
@@ -722,31 +909,40 @@ function render() {
     const card = document.createElement('div');
     card.className = 'card';
     const tagHtml = [];
-    if (c.yoc) tagHtml.push('<span class="tag yoc">YOC</span>'); else tagHtml.push('<span class="tag nonyoc">非YOC</span>');
-    if (c.sunday) tagHtml.push('<span class="tag sun">日OK</span>');
-    if (c.saturday) tagHtml.push('<span class="tag sat">土OK</span>');
+    if (c.yoc) tagHtml.push('<span class="tag yoc">YOC</span>'); else tagHtml.push(`<span class="tag nonyoc">${L2('非YOC', 'Non-YOC')}</span>`);
+    if (c.sunday) tagHtml.push(`<span class="tag sun">${L2('日OK', 'Sun OK')}</span>`);
+    if (c.saturday) tagHtml.push(`<span class="tag sat">${L2('土OK', 'Sat OK')}</span>`);
     if (c.dr) tagHtml.push('<span class="tag dr">DR</span>');
     if (c.pg) tagHtml.push('<span class="tag pg">Putting</span>');
     if (c.cg) tagHtml.push('<span class="tag pg">Chipping</span>');
     if (c.walk_only) tagHtml.push('<span class="tag walk">Walk only</span>');
-    if (c.tags && c.tags.length) c.tags.forEach(t => tagHtml.push(`<span class="tag tournament">${t}試合</span>`));
+    if (c.tags && c.tags.length) c.tags.forEach(t => tagHtml.push(`<span class="tag tournament">${t}${L2('試合', ' events')}</span>`));
 
     const restrLines = [];
-    if (c.weekday) restrLines.push(`平日: ${c.weekday}`);
-    if (c.saturday) restrLines.push(`土: ${c.saturday}`);
-    if (c.sunday) restrLines.push(`日: ${c.sunday}`);
-    if (c.holiday) restrLines.push(`祝: ${c.holiday}`);
+    if (c.weekday) restrLines.push(`${L2('平日', 'Weekday')}: ${trData(c.weekday)}`);
+    if (c.saturday) restrLines.push(`${L2('土', 'Sat')}: ${trData(c.saturday)}`);
+    if (c.sunday) restrLines.push(`${L2('日', 'Sun')}: ${trData(c.sunday)}`);
+    if (c.holiday) restrLines.push(`${L2('祝', 'Holiday')}: ${trData(c.holiday)}`);
+
+    const shareBtns = LANG === 'en'
+      ? `<button class="share-btn" data-lang="en">📤 Share</button>`
+      : `<button class="share-btn" data-lang="en">📤 夫にシェア（英語）</button><button class="share-btn sub" data-lang="ja">日本語で</button>`;
 
     card.innerHTML = `
-      <h2>${c.name}</h2>
-      <div class="meta">${c.city} / ${c.county} County${c.drive != null ? ' · <span class="drive">🚗 Temecula から約' + c.drive + '分</span>' : ''}${c.distance !== null ? ' · <span class="distance">' + c.distance.toFixed(1) + ' mi</span>' : ''}${c.phone ? ' · <a href="tel:' + c.phone.replace(/[^0-9]/g, '') + '" onclick="event.stopPropagation()">' + c.phone + '</a>' : ''}</div>
+      <h2>${name}</h2>
+      <div class="meta">${c.city} / ${c.county} County${c.drive != null ? ' · <span class="drive">' + driveTxt(c) + '</span>' : ''}${c.distance !== null ? ' · <span class="distance">' + c.distance.toFixed(1) + ' mi</span>' : ''}${c.phone ? ' · <a href="tel:' + c.phone.replace(/[^0-9]/g, '') + '" onclick="event.stopPropagation()">' + c.phone + '</a>' : ''}</div>
       <div class="tags">${tagHtml.join('')}</div>
       <div class="restr">${restrLines.join(' / ')}</div>
-      ${c.avail ? `<div class="avail">YOC公式: ${esc(c.avail)}</div>` : ''}
+      ${c.avail ? `<div class="avail">${L2('YOC公式', 'YOC official')}: ${esc(trData(c.avail))}</div>` : ''}
       ${c.junior_gf !== null ? `<div class="price">Jr GF: $${c.junior_gf.toFixed(2)}${c.range_fee !== null ? ' · Range: $' + c.range_fee.toFixed(2) : ''}</div>` : ''}
-      ${c.adult_fee_note ? `<div class="restr" style="color:#856404">⚠️ ${c.adult_fee_note}</div>` : ''}
+      ${c.adult_fee_note ? `<div class="restr" style="color:#856404">⚠️ ${trData(c.adult_fee_note)}</div>` : ''}
       ${c.yoc ? adultHtml(c.adult) : ''}
+      <div class="share-row">${shareBtns}</div>
     `;
+    card.querySelectorAll('.share-btn').forEach(btn => btn.addEventListener('click', e => {
+      e.stopPropagation();
+      shareCourse(c, btn.dataset.lang);
+    }));
     card.addEventListener('click', () => {
       map.setView([c.lat, c.lng], 14);
       m.openPopup();
@@ -759,13 +955,14 @@ function render() {
 document.getElementById('locateBtn').addEventListener('click', () => {
   const btn = document.getElementById('locateBtn');
   const status = document.getElementById('status');
-  btn.disabled = true; btn.textContent = '取得中...';
+  const idle = () => { btn.disabled = false; btn.textContent = L2('📍 現在地取得', '📍 My location'); };
+  btn.disabled = true; btn.textContent = L2('取得中...', 'Locating...');
   status.classList.remove('show');
 
   if (!navigator.geolocation) {
-    status.textContent = 'このブラウザでは位置情報が使えません';
+    status.textContent = L2('このブラウザでは位置情報が使えません', 'Location is not available in this browser');
     status.classList.add('show');
-    btn.disabled = false; btn.textContent = '📍 現在地取得';
+    idle();
     return;
   }
 
@@ -778,14 +975,14 @@ document.getElementById('locateBtn').addEventListener('click', () => {
         html: '<div style="background:#0066ff;width:16px;height:16px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(0,102,255,0.3)"></div>',
         iconSize: [22,22], iconAnchor:[11,11]
       })
-    }).addTo(map).bindPopup('現在地');
+    }).addTo(map).bindPopup(L2('現在地', 'You are here'));
     map.setView([state.userPos.lat, state.userPos.lng], 11);
-    btn.disabled = false; btn.textContent = '📍 現在地更新';
+    btn.disabled = false; btn.textContent = L2('📍 現在地更新', '📍 Update location');
     render();
   }, err => {
-    status.textContent = '位置情報が取得できません: ' + err.message;
+    status.textContent = L2('位置情報が取得できません: ', 'Could not get location: ') + err.message;
     status.classList.add('show');
-    btn.disabled = false; btn.textContent = '📍 現在地取得';
+    idle();
   }, {enableHighAccuracy: true, timeout: 10000});
 });
 
@@ -856,11 +1053,13 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   state.filters.tour.clear(); state.filters.maxDist = 30;
   document.getElementById('distSlider').value = 30;
   document.getElementById('distVal').textContent = '30';
+  document.getElementById('locateBtn').textContent = L2('📍 現在地取得', '📍 My location');
   map.setView(HOME_VIEW[0], HOME_VIEW[1]);
   render();
 });
 
 // Initial render
+applyStaticLang();
 render();
 </script>
 
